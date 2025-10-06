@@ -1,0 +1,38 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "pondasi-data",
+          "appId": "1:468051181243:android:8e5798d5da7f12426bf39e",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "pondasi-data",
+          "configurations": {
+            "android": "1:468051181243:android:8e5798d5da7f12426bf39e",
+            "ios": "1:468051181243:ios:fe97094e39c0da096bf39e",
+            "macos": "1:468051181243:ios:fe97094e39c0da096bf39e",
+            "web": "1:468051181243:web:34a3139ca5ab084f6bf39e",
+            "windows": "1:468051181243:web:77783d4d25a87ec96bf39e"
+          }
+        }
+      }
+    }
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local"
+      ]
+    }
+  ]
+}

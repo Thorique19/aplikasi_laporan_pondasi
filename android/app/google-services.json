@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "468051181243",
+    "project_id": "pondasi-data",
+    "storage_bucket": "pondasi-data.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:468051181243:android:8e5798d5da7f12426bf39e",
+        "android_client_info": {
+          "package_name": "com.pondasidata.aplikasi_laporan"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC-CbXviIVOXFS39oeCXDzhzN_kBQsWWoY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
