@@ -1,0 +1,96 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "laporan_bulanan",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "bulan",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "tahun",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "bulan",
+          "order": "DESCENDING"
+        }
+      ],
+      "density": "SPARSE_ALL"
+    },
+    {
+      "collectionGroup": "laporan_bulanan",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "lokasiPondasi",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "bulan",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "tahun",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "bulan",
+          "order": "DESCENDING"
+        }
+      ],
+      "density": "SPARSE_ALL"
+    },
+    {
+      "collectionGroup": "laporan_bulanan",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "lokasiPondasi",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "tahun",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "bulan",
+          "order": "DESCENDING"
+        }
+      ],
+      "density": "SPARSE_ALL"
+    },
+    {
+      "collectionGroup": "laporan_bulanan",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "tahun",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "bulan",
+          "order": "DESCENDING"
+        }
+      ],
+      "density": "SPARSE_ALL"
+    },
+    {
+      "collectionGroup": "registration_requests",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "timestamp",
+          "order": "DESCENDING"
+        }
+      ],
+      "density": "SPARSE_ALL"
+    }
+  ],
+  "fieldOverrides": []
+}

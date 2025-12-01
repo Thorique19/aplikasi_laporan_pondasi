@@ -9,6 +9,7 @@ class ReportModel {
   final Timestamp lastUpdated;
   final String namaGuru; // <-- TAMBAHAN
   final String koordinator; // <-- TAMBAHAN
+  final Map<String, dynamic> dataSiswa;
 
   ReportModel({
     required this.id,
@@ -18,6 +19,7 @@ class ReportModel {
     required this.lastUpdated,
     required this.namaGuru,
     required this.koordinator,
+    required this.dataSiswa,
   });
 
   factory ReportModel.fromFirestore(DocumentSnapshot doc) {
@@ -30,6 +32,7 @@ class ReportModel {
       lastUpdated: data['lastUpdated'] ?? Timestamp.now(),
       namaGuru: data['namaGuru'] ?? 'N/A',
       koordinator: data['koordinator'] ?? 'N/A',
+      dataSiswa: data['dataSiswa'] ?? {},
     );
   }
 

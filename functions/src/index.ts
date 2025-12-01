@@ -2,82 +2,104 @@
 
 import * as functions from "firebase-functions";
 import * as admin from "firebase-admin";
+import * as nodemailer from "nodemailer";
 
-// Interface untuk mendefinisikan bentuk data yang kita harapkan
+// Inisialisasi admin HANYA di global scope
+admin.initializeApp();
+
+// Interface dan helper Boleh di global scope
 interface RegistrationData {
   email: string;
   nama: string;
+  username: string;
   lokasiPondasi: string;
   requestId: string;
+  provinsi: string;
+  tahunDimulai: string;
+  koordinator: string;
 }
 
-// Inisialisasi Firebase Admin SDK
-admin.initializeApp();
-
-// Helper function untuk generate password acak
-const generateRandomPassword = (length: number): string => {
-  const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+// Tambahkan : string untuk return type
+const generateRandomPassword = (length: number): string => { 
+  const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let password = "";
   for (let i = 0; i < length; i++) {
     password += chars.charAt(Math.floor(Math.random() * chars.length));
   }
-  return password;
+  return password; // Pastikan ada return value
 };
 
 
-// --- INI FUNGSI UTAMA KITA ---
-export const processRegistration = functions.https.onCall(async (data, context) => {
-
-  // Beri tahu TypeScript bahwa 'data' memiliki bentuk seperti 'RegistrationData'
-  const requestData = data as unknown as RegistrationData;
-
-  // 1. Ambil data yang dikirim dari aplikasi Flutter (sekarang dari requestData)
-  const email = requestData.email;
-  const nama = requestData.nama;
-  const lokasiPondasi = requestData.lokasiPondasi;
-  const requestId = requestData.requestId;
-
-
-  // Validasi sederhana
-  if (!email || !nama || !lokasiPondasi || !requestId) {
-    throw new functions.https.HttpsError("invalid-argument", "Data tidak lengkap.");
+// --- FUNGSI UTAMA DENGAN PERBAIKAN FINAL ---
+export const processRegistrationAndSendEmail = functions.https.onCall(async (data, context) => {
+  
+  // 1. Cek Autentikasi Admin (Gunakan 'as any' untuk bypass linter)
+  const auth = (context as any).auth;
+  if (!auth) {
+    throw new functions.https.HttpsError('unauthenticated', 'Fungsi ini harus dipanggil saat sudah login.');
   }
 
-  // 2. Buat password acak
-  const password = generateRandomPassword(10);
+  // 2. Cek Role Admin dari Firestore (Logika yang benar)
+  const adminUid = auth.uid;
+  const adminDoc = await admin.firestore().collection('users').doc(adminUid).get();
+  
+  if (!adminDoc.exists || adminDoc.data()?.role !== 'admin') {
+    throw new functions.https.HttpsError('permission-denied', 'Hanya admin yang dapat menjalankan fungsi ini.');
+  }
 
+  // 3. Inisialisasi Email Transporter DI DALAM FUNGSI (Anti-crash)
+  const emailConfig = functions.config().email;
+  if (!emailConfig || !emailConfig.user || !emailConfig.pass) {
+    console.error("Konfigurasi email (email.user, email.pass) tidak ditemukan.");
+    throw new functions.https.HttpsError('internal', 'Konfigurasi server email tidak lengkap.');
+  }
+
+  const mailTransport = nodemailer.createTransport({
+    service: "gmail",
+    auth: {
+      user: emailConfig.user,
+      pass: emailConfig.pass,
+    },
+  });
+
+  // 4. Ambil data (Gunakan 'as any as' untuk bypass linter)
+  const requestData = data as any as RegistrationData;
+  const { email, nama, username, lokasiPondasi, requestId, provinsi, tahunDimulai, koordinator } = requestData;
+
+  if (!email || !nama || !username || !requestId) {
+    throw new functions.https.HttpsError("invalid-argument", "Data penting tidak lengkap.");
+  }
+
+  const password = generateRandomPassword(8);
+
+  // 5. Jalankan Logika Utama
   try {
-    // 3. Buat user baru di Firebase Authentication
-    const userRecord = await admin.auth().createUser({
-      email: email,
-      password: password,
-      displayName: nama,
-    });
+    const userRecord = await admin.auth().createUser({ email, password, displayName: nama });
+    const userProfile = { uid: userRecord.uid, nama, username, email, role: "guru", status: "Aktif", lokasiPondasi, provinsi, tahunDimulai, koordinator };
+    
+    const batch = admin.firestore().batch();
+    const userDocRef = admin.firestore().collection("users").doc(userRecord.uid);
+    batch.set(userDocRef, userProfile);
+    const requestDocRef = admin.firestore().collection("registration_requests").doc(requestId);
+    batch.delete(requestDocRef);
+    await batch.commit();
 
-    // 4. Simpan data profil user di Firestore
-    await admin.firestore().collection("users").doc(userRecord.uid).set({
-      email: email,
-      nama: nama,
-      lokasiPondasi: lokasiPondasi,
-      role: "guru", // Set role sebagai guru
-      status: "Aktif",
-    });
-
-    // 5. Hapus data dari koleksi pendaftaran
-    await admin.firestore().collection("registration_requests").doc(requestId).delete();
-
-    // TODO: Tambahkan logika pengiriman email berisi password di sini
-    // (Menggunakan layanan seperti SendGrid atau Nodemailer)
-
-    // 6. Kirim kembali pesan sukses ke aplikasi Flutter
-    return { 
-      status: "success", 
-      message: `Akun untuk ${nama} berhasil dibuat.`,
-      // JANGAN PERNAH KIRIM PASSWORD KEMBALI KE APLIKASI
+    // 6. Kirim Email
+    const mailOptions = {
+        from: '"Yayasan APII PAUD" <noreply@firebase.com>',
+        to: email,
+        subject: 'Selamat! Akun Anda Telah Diaktifkan',
+        html: `<h2>Selamat Datang, ${nama}!</h2><p>Admin telah menyetujui pendaftaran Anda. Anda sekarang dapat login menggunakan kredensial berikut:</p><p><b>Username:</b> ${username}</p><p><b>Password Sementara:</b> ${password}</p><p>Harap segera ganti password Anda setelah login pertama kali demi keamanan.</p><br><p>Terima kasih,</p><p><b>Tim Yayasan APII PAUD</b></p>`,
     };
 
+    await mailTransport.sendMail(mailOptions);
+    console.log(`Email berhasil dikirim ke: ${email}`);
+    
+    return { status: "success", message: `Akun untuk ${nama} berhasil dibuat dan email telah dikirim.` };
+
   } catch (error: any) {
-    console.error("Error creating user:", error);
-    throw new functions.https.HttpsError("internal", error.message);
+    console.error("Error saat memproses pendaftaran:", error);
+    const errorMessage = (error as Error).message || 'Terjadi error internal.';
+    throw new functions.https.HttpsError("internal", errorMessage);
   }
 });

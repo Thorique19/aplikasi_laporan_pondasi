@@ -2,11 +2,13 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:google_fonts/google_fonts.dart'; // <-- Import Google Fonts
 import '../../../auth/services/auth_service.dart';
 import '../../services/report_service.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({Key? key}) : super(key: key);
+  const ProfileScreen({super.key}); // Gunakan super.key
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -15,87 +17,139 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   final ReportService _reportService = ReportService();
 
+  // Fungsi Hubungi Admin (Tidak berubah, tapi bisa disesuaikan nomornya)
+  Future<void> _hubungiAdminViaWhatsapp(
+      {required String namaGuru, required String emailGuru}) async {
+    const String nomorAdmin =
+        "6281234567890"; // <-- GANTI DENGAN NOMOR WA ADMIN YANG BENAR
+    final String pesan =
+        "Halo Admin,\n\nSaya ${namaGuru} (${emailGuru}) ingin bertanya mengenai aplikasi laporan.";
+    final Uri whatsappUrl = Uri.parse(
+        "https://wa.me/$nomorAdmin?text=${Uri.encodeComponent(pesan)}");
+
+    try {
+      if (!await launchUrl(whatsappUrl, mode: LaunchMode.externalApplication)) {
+        throw 'Tidak bisa membuka WhatsApp.';
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              backgroundColor: Colors.red,
+              content: Text("Gagal membuka WhatsApp: $e")),
+        );
+      }
+    }
+  }
+
+  // Dialog Ganti Password (Style diperbarui)
   void _showChangePasswordDialog() {
-    final _formKey = GlobalKey<FormState>();
-    final _currentPasswordController = TextEditingController();
-    final _newPasswordController = TextEditingController();
-    final _confirmPasswordController = TextEditingController();
-    bool _isLoading = false;
+    final formKey = GlobalKey<FormState>(); // Ganti nama variabel
+    final currentPasswordController = TextEditingController();
+    final newPasswordController = TextEditingController();
+    final confirmPasswordController = TextEditingController();
+    bool isLoading = false; // Ganti nama variabel
 
     showDialog(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
+        // Ganti nama context
         return StatefulBuilder(
-          builder: (context, setDialogState) {
+          builder: (builderContext, setDialogState) {
+            // Ganti nama context & state setter
             return AlertDialog(
-              title: const Text("Ganti Password"),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15)), // Sudut dialog
+              title: Text("Ganti Password",
+                  style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
               content: Form(
-                key: _formKey,
+                key: formKey,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     TextFormField(
-                      controller: _currentPasswordController,
-                      decoration:
-                          const InputDecoration(labelText: "Password Saat Ini"),
+                      controller: currentPasswordController,
+                      decoration: InputDecoration(
+                        labelText: "Password Saat Ini",
+                        prefixIcon: const Icon(Icons.lock_outline),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                      ),
                       obscureText: true,
                       validator: (val) =>
                           val!.isEmpty ? 'Tidak boleh kosong' : null,
                     ),
+                    const SizedBox(height: 15),
                     TextFormField(
-                      controller: _newPasswordController,
-                      decoration:
-                          const InputDecoration(labelText: "Password Baru"),
+                      controller: newPasswordController,
+                      decoration: InputDecoration(
+                        labelText: "Password Baru",
+                        prefixIcon: const Icon(Icons.lock_person_outlined),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                      ),
                       obscureText: true,
                       validator: (val) =>
                           val!.length < 6 ? 'Minimal 6 karakter' : null,
                     ),
+                    const SizedBox(height: 15),
                     TextFormField(
-                      controller: _confirmPasswordController,
-                      decoration: const InputDecoration(
-                          labelText: "Konfirmasi Password Baru"),
+                      controller: confirmPasswordController,
+                      decoration: InputDecoration(
+                        labelText: "Konfirmasi Password Baru",
+                        prefixIcon: const Icon(Icons.lock_reset_outlined),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                      ),
                       obscureText: true,
-                      validator: (val) {
-                        if (val != _newPasswordController.text) {
-                          return 'Password tidak cocok';
-                        }
-                        return null;
-                      },
+                      validator: (val) => val != newPasswordController.text
+                          ? 'Password tidak cocok'
+                          : null,
                     ),
                   ],
                 ),
               ),
               actions: [
                 TextButton(
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: () => Navigator.pop(dialogContext),
                     child: const Text("Batal")),
-                _isLoading
-                    ? const CircularProgressIndicator()
+                isLoading
+                    ? const Padding(
+                        // Beri padding agar sejajar tombol
+                        padding: EdgeInsets.symmetric(horizontal: 12.0),
+                        child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 3)),
+                      )
                     : ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.blue.shade700,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10))),
                         onPressed: () async {
-                          if (_formKey.currentState!.validate()) {
-                            setDialogState(() => _isLoading = true);
+                          if (formKey.currentState!.validate()) {
+                            setDialogState(() => isLoading = true);
                             final authService = Provider.of<AuthService>(
                                 context,
                                 listen: false);
                             final result = await authService.changePassword(
-                              currentPassword: _currentPasswordController.text,
-                              newPassword: _newPasswordController.text,
+                              currentPassword: currentPasswordController.text,
+                              newPassword: newPasswordController.text,
                             );
-
-                            setDialogState(() => _isLoading = false);
-
-                            if (mounted) {
-                              Navigator.pop(context);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                    backgroundColor:
-                                        result == "Password berhasil diubah!"
-                                            ? Colors.green
-                                            : Colors.red,
-                                    content: Text(result)),
-                              );
-                            }
+                            // Hindari build context across async gaps
+                            if (!mounted) return;
+                            Navigator.pop(dialogContext); // Tutup dialog dulu
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                  backgroundColor:
+                                      result == "Password berhasil diubah!"
+                                          ? Colors.green
+                                          : Colors.red,
+                                  content: Text(result)),
+                            );
+                            // Tidak perlu setDialogState(isLoading=false) karena dialog sudah ditutup
                           }
                         },
                         child: const Text("Simpan"),
@@ -110,68 +164,205 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<DocumentSnapshot>(
-      future: _reportService.getUserProfile(),
-      builder: (context, snapshot) {
-        if (!snapshot.hasData)
-          return const Center(child: CircularProgressIndicator());
+    return Scaffold(
+      // Gunakan Scaffold
+      backgroundColor: Colors.grey[100], // Background senada
+      body: FutureBuilder<DocumentSnapshot>(
+        future: _reportService.getUserProfile(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (!snapshot.hasData || !snapshot.data!.exists) {
+            return const Center(child: Text("Gagal memuat profil."));
+          }
 
-        final userData = snapshot.data!.data() as Map<String, dynamic>;
+          // Ambil data user, beri nilai default jika null
+          final userData = snapshot.data!.data() as Map<String, dynamic>? ?? {};
+          final namaGuru = userData['nama'] as String? ?? 'Nama Tidak Tersedia';
+          final emailGuru =
+              userData['email'] as String? ?? 'Email Tidak Tersedia';
+          final photoUrl =
+              userData['photoUrl'] as String?; // Ambil URL foto profil jika ada
 
-        return ListView(
-          padding: const EdgeInsets.all(16.0),
-          children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  children: [
-                    const CircleAvatar(
-                        radius: 40, child: Icon(Icons.person, size: 50)),
-                    const SizedBox(height: 16),
-                    Text(userData['nama'] ?? 'N/A',
-                        style: Theme.of(context).textTheme.headlineSmall),
-                    Text(userData['email'] ?? 'N/A',
-                        style: Theme.of(context).textTheme.bodyMedium),
-                  ],
+          return ListView(
+            // Gunakan ListView agar bisa scroll
+            padding: const EdgeInsets.symmetric(
+                horizontal: 16.0, vertical: 20.0), // Padding utama
+            children: [
+              // --- Card Profil Atas ---
+              Card(
+                elevation: 3,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(15)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                      vertical: 25.0, horizontal: 16.0),
+                  child: Column(
+                    children: [
+                      // Avatar dengan border
+                      CircleAvatar(
+                        radius: 55, // Lebih besar
+                        backgroundColor: Colors.blue.shade100, // Warna border
+                        child: CircleAvatar(
+                          radius: 50,
+                          backgroundColor: Colors.grey[200],
+                          backgroundImage:
+                              photoUrl != null ? NetworkImage(photoUrl) : null,
+                          child: photoUrl == null
+                              ? Icon(Icons.person_outline_rounded,
+                                  size: 60, color: Colors.grey[500])
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        namaGuru,
+                        style: GoogleFonts.poppins(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black87),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        emailGuru,
+                        style: GoogleFonts.poppins(
+                            fontSize: 14, color: Colors.grey[600]),
+                        textAlign: TextAlign.center,
+                      ),
+                      // Tambahkan tombol edit profil (opsional) di sini jika perlu
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            Card(
-              child: Column(
-                children: [
-                  ListTile(
-                      leading: Icon(Icons.badge_outlined),
-                      title: Text("Username"),
-                      subtitle: Text(userData['username'] ?? 'N/A')),
-                  ListTile(
-                      leading: Icon(Icons.location_city_outlined),
-                      title: Text("Lokasi Pondasi"),
-                      subtitle: Text(userData['lokasiPondasi'] ?? 'N/A')),
-                  ListTile(
-                      leading: Icon(Icons.supervisor_account_outlined),
-                      title: Text("Koordinator"),
-                      subtitle: Text(userData['koordinator'] ?? 'N/A')),
-                  ListTile(
-                      leading: Icon(Icons.verified_outlined),
-                      title: Text("Status"),
-                      subtitle: Text(userData['status'] ?? 'N/A')),
-                ],
+              const SizedBox(height: 20),
+
+              // --- Card Detail Info ---
+              Card(
+                elevation: 2,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(15)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                      vertical: 10.0), // Kurangi padding vertikal
+                  child: Column(
+                    children: [
+                      _buildProfileInfoTile(
+                          icon: Icons.badge_outlined,
+                          title: "Username",
+                          subtitle: userData['username'] ?? 'N/A'),
+                      _buildProfileInfoTile(
+                          icon: Icons.location_city_outlined,
+                          title: "Lokasi Pondasi",
+                          subtitle: userData['lokasiPondasi'] ?? 'N/A'),
+                      _buildProfileInfoTile(
+                          icon: Icons.supervisor_account_outlined,
+                          title: "Koordinator",
+                          subtitle: userData['koordinator'] ?? 'N/A'),
+                      _buildProfileInfoTile(
+                          icon: Icons
+                              .verified_user_outlined, // Icon lebih relevan
+                          title: "Status",
+                          subtitle: userData['status'] ?? 'N/A',
+                          // Beri warna status (opsional)
+                          subtitleColor: (userData['status'] ?? '') == 'Aktif'
+                              ? Colors.green.shade700
+                              : Colors.red.shade600),
+                    ],
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton.icon(
-              icon: const Icon(Icons.lock_reset),
-              label: const Text("Ganti Password"),
-              onPressed: _showChangePasswordDialog,
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
+              const SizedBox(height: 20),
+
+              // --- Card Aksi ---
+              Card(
+                  elevation: 2,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(15)),
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: Icon(Icons.support_agent_outlined,
+                            color: Colors.green.shade700),
+                        title:
+                            Text("Hubungi Admin", style: GoogleFonts.poppins()),
+                        subtitle: Text("via WhatsApp",
+                            style: GoogleFonts.poppins(fontSize: 12)),
+                        trailing: const Icon(Icons.arrow_forward_ios_rounded,
+                            size: 16),
+                        onTap: () => _hubungiAdminViaWhatsapp(
+                            namaGuru: namaGuru, emailGuru: emailGuru),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 6), // Atur padding
+                      ),
+                      const Divider(height: 1, indent: 16, endIndent: 16),
+                      ListTile(
+                        leading: Icon(Icons.lock_reset_outlined,
+                            color: Colors.orange.shade800),
+                        title: Text("Ganti Password",
+                            style: GoogleFonts.poppins()),
+                        trailing: const Icon(Icons.arrow_forward_ios_rounded,
+                            size: 16),
+                        onTap: _showChangePasswordDialog,
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 6), // Atur padding
+                      ),
+                    ],
+                  )),
+
+              // Tombol Logout (lebih jelas)
+              const SizedBox(height: 30),
+              OutlinedButton.icon(
+                // Ganti jadi OutlinedButton
+                icon: const Icon(Icons.logout_rounded, color: Colors.red),
+                label: Text("Logout",
+                    style: GoogleFonts.poppins(
+                        color: Colors.red.shade700,
+                        fontWeight: FontWeight.w500)),
+                onPressed: () async {
+                  final authService =
+                      Provider.of<AuthService>(context, listen: false);
+                  await authService.signOut();
+                  // AuthGate akan handle navigasi setelah logout
+                },
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  side: BorderSide(color: Colors.red.shade100), // Border halus
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(25)),
+                ),
               ),
-            ),
-          ],
-        );
-      },
+              const SizedBox(height: 20), // Jarak di bawah
+            ],
+          );
+        },
+      ),
     );
   }
-}
+
+  // Helper widget untuk ListTile info profil agar konsisten
+  Widget _buildProfileInfoTile({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    Color? subtitleColor,
+  }) {
+    return ListTile(
+      leading: Icon(icon, color: Colors.blue.shade700, size: 26),
+      title: Text(title,
+          style: GoogleFonts.poppins(fontSize: 13, color: Colors.grey[600])),
+      subtitle: Text(
+        subtitle,
+        style: GoogleFonts.poppins(
+          fontSize: 15.5,
+          fontWeight: FontWeight.w500, // Sedikit tebal
+          color: subtitleColor ?? Colors.black87, // Warna default atau custom
+        ),
+      ),
+      dense: true, // Sedikit lebih rapat
+      contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16.0, vertical: 4.0), // Atur padding
+    );
+  }
+} // Akhir State
