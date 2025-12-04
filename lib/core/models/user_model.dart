@@ -12,6 +12,7 @@ class UserModel {
   final String provinsi;
   final String tahunDimulai;
   final String koordinator;
+  final String? photoUrl; // <-- TAMBAHAN
 
   UserModel({
     required this.uid,
@@ -24,6 +25,7 @@ class UserModel {
     required this.provinsi,
     required this.tahunDimulai,
     required this.koordinator,
+    this.photoUrl, // <-- TAMBAHAN
   });
 
   factory UserModel.fromFirestore(DocumentSnapshot doc) {
@@ -39,6 +41,7 @@ class UserModel {
       provinsi: data['provinsi'] ?? '',
       tahunDimulai: data['tahunDimulai'] ?? '',
       koordinator: data['koordinator'] ?? '',
+      photoUrl: data['photoUrl'], // <-- TAMBAHAN
     );
   }
 
@@ -53,6 +56,7 @@ class UserModel {
       'provinsi': provinsi,
       'tahunDimulai': tahunDimulai,
       'koordinator': koordinator,
+      'photoUrl': photoUrl, // <-- TAMBAHAN
     };
   }
 }

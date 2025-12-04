@@ -1,12 +1,16 @@
-// lib/features/reports/screens/widgets/kegiatan_form_widget.dart
+// lib/features/reports/widgets/kegiatan_form_widget.dart
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart'; // Dibutuhkan untuk FilteringTextInputFormatter
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:aplikasi_laporan/features/reports/services/report_service.dart';
+import 'package:cached_network_image/cached_network_image.dart'; // Pastikan import ini
 
-// Model lokal KegiatanItem (tidak berubah)
+// Import Tema Global
+import 'package:aplikasi_laporan/core/theme/app_colors.dart';
+
 class KegiatanItem {
   String? jenis;
   TextEditingController customJenisController;
@@ -33,9 +37,8 @@ class KegiatanFormWidget extends StatefulWidget {
   final Map<String, dynamic> initialGambarData;
   final ReportService reportService;
 
-  // Gunakan super parameter untuk key
   const KegiatanFormWidget({
-    super.key, // <-- PERBAIKAN LINT KEY
+    super.key,
     required this.documentId,
     required this.initialData,
     required this.reportService,
@@ -57,10 +60,9 @@ class _KegiatanFormWidgetState extends State<KegiatanFormWidget> {
     'Keterampilan': [],
   };
 
-  // State variables (biarkan non-final agar bisa diubah)
   String _selectedMinggu = 'minggu1';
   List<KegiatanItem> _kegiatanItems = [];
-  bool _isLoading = false; // Akan dipakai di bottomSheet
+  bool _isLoading = false;
   List<String> _gambarUrls = [];
   bool _isUploading = false;
 
@@ -68,6 +70,17 @@ class _KegiatanFormWidgetState extends State<KegiatanFormWidget> {
   void initState() {
     super.initState();
     _loadDataForSelectedWeek();
+  }
+
+  @override
+  void didUpdateWidget(covariant KegiatanFormWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialData[_selectedMinggu] !=
+            widget.initialData[_selectedMinggu] ||
+        oldWidget.initialGambarData[_selectedMinggu] !=
+            widget.initialGambarData[_selectedMinggu]) {
+      _loadDataForSelectedWeek();
+    }
   }
 
   @override
@@ -79,12 +92,10 @@ class _KegiatanFormWidgetState extends State<KegiatanFormWidget> {
   }
 
   void _loadDataForSelectedWeek() {
-    // Bersihkan state item kegiatan sebelumnya
     for (var item in _kegiatanItems) {
       item.dispose();
     }
 
-    // Load data item kegiatan
     List<dynamic> dataKegiatan = widget.initialData[_selectedMinggu] ?? [];
     _kegiatanItems = List<KegiatanItem>.from(dataKegiatan.map((itemData) {
       String jenis = itemData['jenis']?.toString() ?? '';
@@ -102,18 +113,15 @@ class _KegiatanFormWidgetState extends State<KegiatanFormWidget> {
       );
     }));
 
-    // Load data URL gambar
-    // Pastikan widget.initialGambarData adalah Map<String, dynamic>
     final gambarDataPerMinggu = widget.initialGambarData[_selectedMinggu];
     if (gambarDataPerMinggu is List) {
       _gambarUrls =
           List<String>.from(gambarDataPerMinggu.map((url) => url.toString()));
     } else {
-      _gambarUrls = []; // Default ke list kosong jika format salah
+      _gambarUrls = [];
     }
 
-    // Refresh UI
-    setState(() {});
+    if (mounted) setState(() {});
   }
 
   Future<void> _refreshGambarUrls() async {
@@ -124,21 +132,13 @@ class _KegiatanFormWidgetState extends State<KegiatanFormWidget> {
           .get();
       if (docSnapshot.exists && mounted) {
         final data = docSnapshot.data() as Map<String, dynamic>;
-        // Pastikan 'gambarKegiatan' ada dan bertipe Map
-        final gambarDataKeseluruhan =
-            data['gambarKegiatan'] is Map<String, dynamic>
-                ? Map<String, dynamic>.from(data['gambarKegiatan'])
-                : <String, dynamic>{}; // Default ke Map kosong
-        // Pastikan data per minggu adalah List
-        final urlsDynamic = gambarDataKeseluruhan[_selectedMinggu] ?? [];
+        final gambarData =
+            Map<String, dynamic>.from(data['gambarKegiatan'] ?? {});
+        final urlsDynamic = gambarData[_selectedMinggu] ?? [];
         if (urlsDynamic is List) {
           setState(() {
             _gambarUrls =
                 List<String>.from(urlsDynamic.map((url) => url.toString()));
-          });
-        } else {
-          setState(() {
-            _gambarUrls = []; // Default ke list kosong jika format salah
           });
         }
       }
@@ -155,165 +155,41 @@ class _KegiatanFormWidgetState extends State<KegiatanFormWidget> {
         hadirController: TextEditingController(text: '0'),
       ));
     });
+
+    // Notifikasi Berhasil Tambah
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: Colors.green[300],
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 1),
+        content: Row(children: [
+          const Icon(Icons.add_circle_outline, color: Colors.white),
+          const SizedBox(width: 10),
+          Text("Item kegiatan ditambahkan", style: GoogleFonts.poppins())
+        ]),
+      ),
+    );
   }
 
-  // Fungsi dialog konfirmasi hapus kegiatan
   Future<void> _showDeleteKegiatanConfirmationDialog(int index) async {
     final bool? confirmDelete = await showDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) {
-        // Gunakan nama context berbeda
         return AlertDialog(
-          title: const Text('Hapus Kegiatan?'),
+          title: Text('Hapus Kegiatan?',
+              style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
           content: const Text('Anda yakin ingin menghapus item kegiatan ini?'),
-          actions: <Widget>[
-            TextButton(
-              child: const Text('Batal'),
-              onPressed: () =>
-                  Navigator.of(dialogContext).pop(false), // Kembalikan false
-            ),
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: Colors.red),
-              child: const Text('Hapus'),
-              onPressed: () =>
-                  Navigator.of(dialogContext).pop(true), // Kembalikan true
-            ),
-          ],
-        );
-      },
-    );
-    if (confirmDelete == true && mounted) {
-      setState(() {
-        _kegiatanItems[index].dispose(); // Hapus controller dulu
-        _kegiatanItems.removeAt(index); // Baru hapus item dari list
-      });
-    }
-  }
-
-  // Fungsi simpan kegiatan
-  Future<void> _simpanKegiatan() async {
-    setState(() => _isLoading = true);
-    final dataToSave = _kegiatanItems
-        .map((item) {
-          final jenisKegiatan = item.jenis == _manualInputOption
-              ? item.customJenisController.text.trim()
-              : item.jenis;
-          if (jenisKegiatan == null || jenisKegiatan.isEmpty) {
-            return null;
-          }
-          return {
-            'jenis': jenisKegiatan,
-            'kelas': item.kelasController.text.trim(),
-            'hadir': int.tryParse(item.hadirController.text) ?? 0,
-          };
-        })
-        .where((item) => item != null)
-        .toList();
-
-    try {
-      await widget.reportService.updateKegiatan(widget.documentId,
-          _selectedMinggu, dataToSave.cast<Map<String, dynamic>>());
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              backgroundColor: Colors.green,
-              content:
-                  Text("Data kegiatan $_selectedMinggu berhasil disimpan!")),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              backgroundColor: Colors.red,
-              content: Text("Gagal menyimpan: $e")),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
-    }
-  }
-
-  // --- Logika Upload Gambar ---
-  Future<void> _pilihDanUploadGambar(ImageSource source) async {
-    final XFile? pickedFile = await widget.reportService.pilihGambar(source);
-
-    if (pickedFile != null && mounted) {
-      setState(() => _isUploading = true);
-      try {
-        final result = await widget.reportService.uploadGambarKegiatan(
-          widget.documentId,
-          _selectedMinggu,
-          pickedFile,
-        );
-        await _refreshGambarUrls(); // Refresh daftar gambar setelah upload
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            backgroundColor: Colors.green,
-            content: Text(result),
-          ));
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            backgroundColor: Colors.red,
-            content: Text(e.toString().replaceAll("Exception: ", "")),
-          ));
-        }
-      } finally {
-        if (mounted) {
-          setState(() => _isUploading = false);
-        }
-      }
-    }
-  }
-
-  void _showImageSourceActionSheet(BuildContext sheetContext) {
-    showModalBottomSheet(
-      context: sheetContext,
-      builder: (BuildContext bc) {
-        return SafeArea(
-          child: Wrap(
-            children: <Widget>[
-              ListTile(
-                  leading: const Icon(Icons.photo_library),
-                  title: const Text('Galeri Foto'),
-                  onTap: () {
-                    Navigator.of(bc).pop(); // Tutup bottom sheet dulu
-                    _pilihDanUploadGambar(ImageSource.gallery);
-                  }),
-              ListTile(
-                leading: const Icon(Icons.photo_camera),
-                title: const Text('Kamera'),
-                onTap: () {
-                  Navigator.of(bc).pop(); // Tutup bottom sheet dulu
-                  _pilihDanUploadGambar(ImageSource.camera);
-                },
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _hapusGambar(String url) async {
-    final bool? confirm = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext dialogContext) {
-        // Ganti nama context
-        return AlertDialog(
-          title: const Text('Hapus Gambar?'),
-          content: const Text('Anda yakin ingin menghapus gambar ini?'),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           actions: <Widget>[
             TextButton(
               child: const Text('Batal'),
               onPressed: () => Navigator.of(dialogContext).pop(false),
             ),
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: Colors.red),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.error,
+                  foregroundColor: Colors.white),
               child: const Text('Hapus'),
               onPressed: () => Navigator.of(dialogContext).pop(true),
             ),
@@ -321,326 +197,613 @@ class _KegiatanFormWidgetState extends State<KegiatanFormWidget> {
         );
       },
     );
+    if (confirmDelete == true && mounted) {
+      setState(() {
+        _kegiatanItems[index].dispose();
+        _kegiatanItems.removeAt(index);
+      });
+      // Notifikasi Berhasil Hapus
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppColors.textDark,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 1),
+          content: Row(children: [
+            const Icon(Icons.delete_outline, color: Colors.white),
+            const SizedBox(width: 10),
+            Text("Kegiatan berhasil dihapus", style: GoogleFonts.poppins())
+          ]),
+        ),
+      );
+    }
+  }
 
-    if (confirm == true && mounted) {
+  Future<void> _simpanKegiatan() async {
+    if (_kegiatanItems.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            backgroundColor: AppColors.accent,
+            behavior: SnackBarBehavior.floating,
+            content: Row(children: [
+              const Icon(Icons.info_outline, color: AppColors.textDark),
+              const SizedBox(width: 10),
+              Text("Tidak ada kegiatan untuk disimpan.",
+                  style: GoogleFonts.poppins(color: AppColors.textDark))
+            ])),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+    final dataToSave = [];
+
+    for (var item in _kegiatanItems) {
+      String? jenisFinal = item.jenis;
+      if (item.jenis == _manualInputOption) {
+        jenisFinal = item.customJenisController.text.trim();
+      }
+      if (jenisFinal != null && jenisFinal.isNotEmpty) {
+        dataToSave.add({
+          'jenis': jenisFinal,
+          'kelas': item.kelasController.text.trim(),
+          'hadir': int.tryParse(item.hadirController.text) ?? 0,
+        });
+      }
+    }
+
+    try {
+      await widget.reportService.updateKegiatan(widget.documentId,
+          _selectedMinggu, dataToSave.cast<Map<String, dynamic>>());
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: AppColors.primary,
+            content: Row(children: [
+              const Icon(Icons.check_circle_outline_rounded,
+                  color: Colors.white),
+              const SizedBox(width: 10),
+              Text("Data kegiatan berhasil disimpan!",
+                  style: GoogleFonts.poppins())
+            ]),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: AppColors.error,
+            content: Row(children: [
+              const Icon(Icons.error_outline, color: Colors.white),
+              const SizedBox(width: 10),
+              Expanded(
+                  child:
+                      Text("Gagal menyimpan: $e", style: GoogleFonts.poppins()))
+            ]),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  // --- LOGIKA UPLOAD GAMBAR ---
+  Future<void> _pilihDanUploadGambar(ImageSource source) async {
+    final XFile? pickedFile = await widget.reportService.pilihGambar(source);
+    if (pickedFile != null && mounted) {
       setState(() => _isUploading = true);
       try {
-        final result = await widget.reportService.hapusGambarKegiatan(
-          widget.documentId,
-          _selectedMinggu,
-          url,
-        );
-        await _refreshGambarUrls(); // Refresh daftar gambar setelah hapus
+        await widget.reportService.uploadGambarKegiatan(
+            widget.documentId, _selectedMinggu, pickedFile);
+        await _refreshGambarUrls();
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            backgroundColor: Colors.green,
-            content: Text(result),
-          ));
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              backgroundColor: AppColors.primary,
+              content: Text("Gambar diupload")));
         }
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            backgroundColor: Colors.red,
-            content: Text(e.toString().replaceAll("Exception: ", "")),
-          ));
+              backgroundColor: AppColors.error,
+              content: Text("Gagal upload: $e")));
         }
       } finally {
-        if (mounted) {
-          setState(() => _isUploading = false);
-        }
+        if (mounted) setState(() => _isUploading = false);
       }
     }
   }
-  // --- Akhir Logika Upload Gambar ---
+
+  void _showImageSourceActionSheet(BuildContext sheetContext) {
+    showModalBottomSheet(
+      context: sheetContext,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (BuildContext bc) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text("Pilih Sumber Foto",
+                    style: GoogleFonts.poppins(
+                        fontWeight: FontWeight.w600, fontSize: 16)),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    _buildSourceOption(Icons.photo_library, "Galeri", () {
+                      Navigator.pop(bc);
+                      _pilihDanUploadGambar(ImageSource.gallery);
+                    }),
+                    _buildSourceOption(Icons.camera_alt, "Kamera", () {
+                      Navigator.pop(bc);
+                      _pilihDanUploadGambar(ImageSource.camera);
+                    }),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSourceOption(IconData icon, String label, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+                color: AppColors.primaryLight.withOpacity(0.2),
+                shape: BoxShape.circle),
+            child: Icon(icon, color: AppColors.primary, size: 30),
+          ),
+          const SizedBox(height: 8),
+          Text(label, style: GoogleFonts.poppins()),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _hapusGambar(String url) async {
+    final bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Hapus Gambar?',
+            style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+        content: const Text('Gambar ini akan dihapus permanen.'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        actions: [
+          TextButton(
+              child: const Text('Batal'),
+              onPressed: () => Navigator.pop(context, false)),
+          ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.error,
+                  foregroundColor: Colors.white),
+              child: const Text('Hapus'),
+              onPressed: () => Navigator.pop(context, true)),
+        ],
+      ),
+    );
+
+    if (confirm == true && mounted) {
+      setState(() => _isUploading = true);
+      try {
+        await widget.reportService
+            .hapusGambarKegiatan(widget.documentId, _selectedMinggu, url);
+        await _refreshGambarUrls();
+        if (mounted)
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              backgroundColor: AppColors.primary,
+              content: Text("Gambar dihapus")));
+      } catch (e) {
+        if (mounted)
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              backgroundColor: AppColors.error, content: Text("Gagal hapus")));
+      } finally {
+        if (mounted) setState(() => _isUploading = false);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    // Context utama
     List<String> jenisKegiatanOptions = _kegiatanKelasMap.keys.toList()
       ..add(_manualInputOption);
 
     return Scaffold(
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0), // Padding utama
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Dropdown Pilih Minggu
-            DropdownButtonFormField<String>(
-              value: _selectedMinggu,
-              decoration: const InputDecoration(
-                  labelText: 'Pilih Minggu', border: OutlineInputBorder()),
-              items: ['minggu1', 'minggu2', 'minggu3', 'minggu4', 'minggu5']
-                  .map((minggu) => DropdownMenuItem(
-                      value: minggu, child: Text(minggu.toUpperCase())))
-                  .toList(),
-              onChanged: (value) {
-                if (value != null && value != _selectedMinggu) {
-                  setState(() {
-                    _selectedMinggu = value;
-                    _loadDataForSelectedWeek();
-                  });
-                }
-              },
-            ),
-            const SizedBox(height: 16),
-            const Divider(),
-
-            // Bagian Dokumentasi Foto
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8.0),
-              child: Text(
-                "Dokumentasi Foto untuk $_selectedMinggu",
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold),
-              ),
-            ),
-            _gambarUrls.isEmpty
-                ? Container(
-                    padding: const EdgeInsets.symmetric(vertical: 20),
-                    alignment: Alignment.center,
-                    child: Text("Belum ada foto untuk minggu ini.",
-                        style: TextStyle(color: Colors.grey[600])))
-                : Wrap(
-                    spacing: 8.0,
-                    runSpacing: 8.0,
-                    children: _gambarUrls.map((url) {
-                      return Stack(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(8.0),
-                            child: Image.network(
-                              url,
-                              width: 100,
-                              height: 100,
-                              fit: BoxFit.cover,
-                              loadingBuilder:
-                                  (context, child, loadingProgress) {
-                                if (loadingProgress == null) return child;
-                                return Container(
-                                    /* ... loading indicator ... */);
-                              },
-                              errorBuilder: (context, error, stackTrace) =>
-                                  Container(/* ... error icon ... */),
-                            ),
-                          ),
-                          Positioned(
-                            top: 4, // Jarak dari atas
-                            right: 4, // Jarak dari kanan
-                            child: Material(
-                              // Bungkus dengan Material agar efek InkWell terlihat
-                              color: Colors.black.withOpacity(
-                                  0.6), // Warna background sedikit transparan
-                              borderRadius: BorderRadius.circular(
-                                  12), // Buat jadi lingkaran/oval
-                              child: InkWell(
-                                // Agar bisa diklik
-                                onTap: () =>
-                                    _hapusGambar(url), // Panggil fungsi hapus
-                                borderRadius: BorderRadius.circular(
-                                    12), // Samakan radiusnya
-                                child: const Padding(
-                                  padding: EdgeInsets.all(
-                                      4.0), // Beri sedikit padding di dalam tombol
-                                  child: Icon(
-                                    Icons.close, // Ikon 'X'
-                                    color: Colors.white, // Warna ikon putih
-                                    size: 16, // Ukuran ikon kecil
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    }).toList(),
-                  ),
-            const SizedBox(height: 16),
-            _isUploading
-                ? const Center(
-                    child: Padding(
-                        padding: EdgeInsets.all(16.0),
-                        child: CircularProgressIndicator()))
-                : OutlinedButton.icon(
-                    onPressed: () => _showImageSourceActionSheet(
-                        context), // Pakai context utama
-                    icon: const Icon(Icons.add_a_photo_outlined),
-                    label: const Text("Tambah Foto Kegiatan"),
-                    style: OutlinedButton.styleFrom(/* ... */),
-                  ),
-
-            const SizedBox(height: 16),
-            const Divider(),
-
-            // Judul Input Kegiatan
-            Padding(
-              padding: const EdgeInsets.only(top: 8.0, bottom: 16.0),
-              child: Text(
-                "Input Data Kegiatan $_selectedMinggu",
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold),
-              ),
-            ),
-
-            // Daftar Input Kegiatan
-            _kegiatanItems.isEmpty
-                ? Container(/* ... Kosong ... */)
-                : ListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: _kegiatanItems.length,
-                    itemBuilder: (context, index) {
-                      // Context itemBuilder
-                      final item = _kegiatanItems[index];
-                      bool isKelasManual = true;
-                      List<String> kelasOptions = [];
-                      if (item.jenis != null &&
-                          item.jenis != _manualInputOption) {
-                        if (_kegiatanKelasMap.containsKey(item.jenis) &&
-                            _kegiatanKelasMap[item.jenis]!.isNotEmpty) {
-                          isKelasManual = false;
-                          kelasOptions = _kegiatanKelasMap[item.jenis]!;
-                        }
+      backgroundColor: AppColors.background,
+      body: Column(
+        children: [
+          // 1. KONTEN SCROLLABLE
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  DropdownButtonFormField<String>(
+                    value: _selectedMinggu,
+                    decoration: const InputDecoration(
+                        labelText: 'Pilih Minggu',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.calendar_view_week)),
+                    items: [
+                      'minggu1',
+                      'minggu2',
+                      'minggu3',
+                      'minggu4',
+                      'minggu5'
+                    ]
+                        .map((m) => DropdownMenuItem(
+                            value: m,
+                            child: Text(m.toUpperCase(),
+                                style: GoogleFonts.poppins(
+                                    fontWeight: FontWeight.w600))))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null && value != _selectedMinggu) {
+                        setState(() {
+                          _selectedMinggu = value;
+                          _loadDataForSelectedWeek();
+                        });
                       }
-
-                      // UI Card Item Kegiatan
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 16),
-                        child: Padding(
-                          padding: const EdgeInsets.all(12.0), // Padding Card
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Dropdown Jenis Kegiatan
-                              DropdownButtonFormField<String>(
-                                value: item.jenis,
-                                isExpanded: true,
-                                decoration: InputDecoration(
-                                    labelText: 'Jenis Kegiatan',
-                                    suffixIcon: IconButton(
-                                      icon: const Icon(Icons.delete_outline,
-                                          color: Colors.red),
-                                      onPressed: () =>
-                                          _showDeleteKegiatanConfirmationDialog(
-                                              index), // Panggil fungsi hapus
-                                    )),
-                                items:
-                                    jenisKegiatanOptions // Pakai variabel ini
-                                        .map((kegiatan) => DropdownMenuItem(
-                                            value: kegiatan,
-                                            child: Text(kegiatan)))
-                                        .toList(),
-                                onChanged: (value) {
-                                  setState(() {
-                                    item.jenis = value;
-                                    item.kelasController.clear();
-                                  });
-                                },
-                                validator: (value) => value == null
-                                    ? 'Pilih jenis kegiatan'
-                                    : null,
-                              ),
-                              // Input Jenis Lainnya
-                              if (item.jenis == _manualInputOption)
-                                Padding(
-                                  padding: const EdgeInsets.only(
-                                      top: 8.0), // Padding input
-                                  child: TextFormField(
-                                    controller: item.customJenisController,
-                                    decoration: const InputDecoration(
-                                        labelText:
-                                            'Tulis Jenis Kegiatan (Lainnya)'),
-                                  ),
-                                ),
-                              // Input Kelas (Dropdown atau Manual)
-                              if (isKelasManual && item.jenis != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(
-                                      top: 8.0), // Padding input
-                                  child: TextFormField(
-                                    controller: item.kelasController,
-                                    decoration: const InputDecoration(
-                                        labelText: 'Kelas (Input Manual)'),
-                                  ),
-                                )
-                              else if (!isKelasManual)
-                                Padding(
-                                  padding: const EdgeInsets.only(
-                                      top: 8.0), // Padding input
-                                  child: DropdownButtonFormField<String>(
-                                    value: kelasOptions
-                                            .contains(item.kelasController.text)
-                                        ? item.kelasController.text
-                                        : null,
-                                    decoration: const InputDecoration(
-                                        labelText: 'Pilih Kelas'),
-                                    items: kelasOptions // Pakai variabel ini
-                                        .map((kelas) => DropdownMenuItem(
-                                            value: kelas, child: Text(kelas)))
-                                        .toList(),
-                                    onChanged: (value) {
-                                      setState(() {
-                                        item.kelasController.text = value ?? '';
-                                      });
-                                    },
-                                    validator: (value) =>
-                                        (value == null || value.isEmpty)
-                                            ? 'Pilih kelas'
-                                            : null,
-                                  ),
-                                ),
-                              // Input Jumlah Hadir
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                    top: 8.0), // Padding input
-                                child: TextFormField(
-                                  controller: item.hadirController,
-                                  decoration: const InputDecoration(
-                                      labelText: 'Jumlah Hadir'),
-                                  keyboardType: TextInputType.number,
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly
-                                  ],
-                                  validator: (value) =>
-                                      (value == null || value.isEmpty)
-                                          ? 'Masukkan jumlah'
-                                          : null,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
                     },
                   ),
-            const SizedBox(height: 100), // Beri ruang ekstra di bawah
+                  const SizedBox(height: 16),
+                  const Divider(),
+
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8.0),
+                    child: Text("Dokumentasi Foto untuk $_selectedMinggu",
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold)),
+                  ),
+
+                  _buildPhotoSection(),
+
+                  const SizedBox(height: 24),
+
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text("Data Kegiatan",
+                          style: GoogleFonts.poppins(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textDark)),
+                      if (_kegiatanItems.isNotEmpty)
+                        Text("${_kegiatanItems.length} Item",
+                            style: GoogleFonts.poppins(
+                                fontSize: 12, color: Colors.grey)),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  _kegiatanItems.isEmpty
+                      ? _buildEmptyState()
+                      : ListView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: _kegiatanItems.length,
+                          itemBuilder: (context, index) {
+                            return _buildActivityCard(
+                                index, jenisKegiatanOptions);
+                          },
+                        ),
+
+                  // --- TOMBOL TAMBAH (DIPINDAH KE SINI) ---
+                  const SizedBox(height: 16),
+                  Center(
+                    child: TextButton.icon(
+                      onPressed: _tambahKegiatan,
+                      icon: const Icon(Icons.add_circle_rounded,
+                          color: AppColors.primary),
+                      label: Text("Tambah Kegiatan Lain",
+                          style: GoogleFonts.poppins(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w600)),
+                      style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 12, horizontal: 24),
+                          backgroundColor: AppColors.primary.withOpacity(0.1),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12))),
+                    ),
+                  ),
+
+                  const SizedBox(
+                      height:
+                          80), // Spacer bawah agar tidak tertutup tombol simpan
+                ],
+              ),
+            ),
+          ),
+
+          // 2. TOMBOL SIMPAN (STICKY BOTTOM)
+          Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.05),
+                  blurRadius: 10,
+                  offset: const Offset(0, -4),
+                ),
+              ],
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: _isLoading
+                    ? const SizedBox(
+                        height: 50,
+                        child: Center(child: CircularProgressIndicator()))
+                    : ElevatedButton.icon(
+                        icon:
+                            const Icon(Icons.save_rounded, color: Colors.white),
+                        label: const Text("Simpan Data Kegiatan"),
+                        onPressed:
+                            _kegiatanItems.isEmpty ? null : _simpanKegiatan,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          disabledBackgroundColor: Colors.grey.shade300,
+                          disabledForegroundColor: Colors.grey.shade500,
+                          minimumSize: const Size(double.infinity, 50),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                          textStyle: GoogleFonts.poppins(
+                              fontWeight: FontWeight.w600, fontSize: 16),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ],
+      ),
+
+      // FAB DIHAPUS SESUAI PERMINTAAN
+    );
+  }
+
+  Widget _buildPhotoSection() {
+    if (_isUploading) {
+      return Container(
+        height: 120,
+        decoration: BoxDecoration(
+            color: Colors.grey[100],
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.grey.shade300)),
+        child: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_gambarUrls.isEmpty) {
+      return GestureDetector(
+        onTap: () => _showImageSourceActionSheet(context),
+        child: Container(
+          height: 120,
+          decoration: BoxDecoration(
+            color: AppColors.primaryLight.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+                color: AppColors.primaryLight.withOpacity(0.5),
+                style: BorderStyle.solid),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.add_a_photo_rounded,
+                  color: AppColors.primary, size: 32),
+              const SizedBox(height: 8),
+              Text("Tambah Foto",
+                  style: GoogleFonts.poppins(
+                      color: AppColors.primary, fontWeight: FontWeight.w500)),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: _gambarUrls.map((url) => _buildPhotoItem(url)).toList(),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () => _showImageSourceActionSheet(context),
+          icon: const Icon(Icons.add_photo_alternate, size: 18),
+          label: const Text("Tambah Lagi"),
+          style: OutlinedButton.styleFrom(
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20))),
+        )
+      ],
+    );
+  }
+
+  Widget _buildPhotoItem(String url) {
+    return Stack(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: CachedNetworkImage(
+            imageUrl: url,
+            width: 100,
+            height: 100,
+            fit: BoxFit.cover,
+            placeholder: (ctx, url) => Container(
+                width: 100,
+                height: 100,
+                color: Colors.grey[200],
+                child: const Center(
+                    child: CircularProgressIndicator(strokeWidth: 2))),
+            errorWidget: (ctx, err, stack) => Container(
+                width: 100,
+                height: 100,
+                color: Colors.grey[200],
+                child: const Icon(Icons.broken_image, color: Colors.grey)),
+          ),
+        ),
+        Positioned(
+          top: 4,
+          right: 4,
+          child: GestureDetector(
+            onTap: () => _hapusGambar(url),
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: const BoxDecoration(
+                  color: Colors.black54, shape: BoxShape.circle),
+              child: const Icon(Icons.close, color: Colors.white, size: 14),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildActivityCard(int index, List<String> jenisOptions) {
+    final item = _kegiatanItems[index];
+    bool isKelasManual = true;
+    List<String> kelasOptions = [];
+    if (item.jenis != null && item.jenis != _manualInputOption) {
+      if (_kegiatanKelasMap.containsKey(item.jenis) &&
+          _kegiatanKelasMap[item.jenis]!.isNotEmpty) {
+        isKelasManual = false;
+        kelasOptions = _kegiatanKelasMap[item.jenis]!;
+      }
+    }
+
+    return Card(
+      elevation: 0,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: Colors.grey.shade200)),
+      margin: const EdgeInsets.only(bottom: 16),
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text("Kegiatan #${index + 1}",
+                    style: GoogleFonts.poppins(
+                        fontWeight: FontWeight.bold, color: AppColors.primary)),
+                InkWell(
+                  onTap: () => _showDeleteKegiatanConfirmationDialog(index),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4.0),
+                    child: Icon(Icons.delete_outline_rounded,
+                        color: AppColors.error, size: 20),
+                  ),
+                ),
+              ],
+            ),
+            const Divider(height: 24),
+            DropdownButtonFormField<String>(
+              value: item.jenis,
+              decoration: const InputDecoration(
+                  labelText: 'Jenis Kegiatan',
+                  prefixIcon: Icon(Icons.category_outlined)),
+              items: jenisOptions
+                  .map((k) => DropdownMenuItem(value: k, child: Text(k)))
+                  .toList(),
+              onChanged: (val) {
+                setState(() {
+                  item.jenis = val;
+                  item.kelasController.clear();
+                });
+              },
+            ),
+            if (item.jenis == _manualInputOption) ...[
+              const SizedBox(height: 12),
+              TextFormField(
+                  controller: item.customJenisController,
+                  decoration: const InputDecoration(
+                      labelText: 'Tulis Jenis Kegiatan',
+                      prefixIcon: Icon(Icons.edit_note))),
+            ],
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: !isKelasManual
+                      ? DropdownButtonFormField<String>(
+                          value:
+                              kelasOptions.contains(item.kelasController.text)
+                                  ? item.kelasController.text
+                                  : null,
+                          decoration: const InputDecoration(
+                              labelText: 'Kelas',
+                              prefixIcon: Icon(Icons.class_outlined)),
+                          items: kelasOptions
+                              .map((k) =>
+                                  DropdownMenuItem(value: k, child: Text(k)))
+                              .toList(),
+                          onChanged: (val) => setState(
+                              () => item.kelasController.text = val ?? ''),
+                        )
+                      : TextFormField(
+                          controller: item.kelasController,
+                          decoration: const InputDecoration(
+                              labelText: 'Kelas',
+                              prefixIcon: Icon(Icons.class_outlined))),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: TextFormField(
+                    controller: item.hadirController,
+                    decoration: const InputDecoration(
+                        labelText: 'Hadir',
+                        prefixIcon: Icon(Icons.people_alt_outlined)),
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
-      // BottomSheet Tombol Simpan
-      bottomSheet: Container(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        padding: const EdgeInsets.all(16.0), // Padding BottomSheet
-        child: _isLoading // Pakai _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : ElevatedButton.icon(
-                icon: const Icon(Icons.save_alt_outlined),
-                label: const Text("Simpan Data Kegiatan"),
-                onPressed: _kegiatanItems.isEmpty
-                    ? null
-                    : _simpanKegiatan, // Panggil _simpanKegiatan
-                style: ElevatedButton.styleFrom(/* ... */),
-              ),
-      ),
-      // FloatingActionButton Tambah Kegiatan
-      floatingActionButton: FloatingActionButton(
-        onPressed: _tambahKegiatan, // Panggil _tambahKegiatan
-        tooltip: "Tambah Kegiatan",
-        child: const Icon(Icons.add),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Container(
+      padding: const EdgeInsets.all(30),
+      alignment: Alignment.center,
+      child: Column(
+        children: [
+          Icon(Icons.assignment_add, size: 60, color: Colors.grey.shade300),
+          const SizedBox(height: 16),
+          Text("Belum ada kegiatan minggu ini",
+              style: GoogleFonts.poppins(color: Colors.grey.shade500)),
+          Text("Tekan + untuk menambah",
+              style: GoogleFonts.poppins(
+                  color: Colors.grey.shade400, fontSize: 12)),
+        ],
       ),
     );
   }

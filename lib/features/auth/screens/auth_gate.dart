@@ -5,8 +5,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/auth_service.dart';
-import '../../admin_panel/screens/admin_dashboard_screen.dart';
 import 'login_screen.dart';
+import 'package:aplikasi_laporan/features/admin_panel/screens/admin_dashboard_screen.dart';
 
 class AuthGate extends StatelessWidget {
   const AuthGate({Key? key}) : super(key: key);

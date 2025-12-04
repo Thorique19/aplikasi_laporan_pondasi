@@ -2,5 +2,6 @@
     "java.project.sourcePaths": [
         "lib/features/auth/services"
     ],
-    "java.configuration.updateBuildConfiguration": "automatic"
+    "java.configuration.updateBuildConfiguration": "automatic",
+    "cmake.sourceDirectory": "C:/Itenice/KP/Aplikasi/aplikasi_laporan/linux"
 }

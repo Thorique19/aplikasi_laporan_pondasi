@@ -1,3 +1,6 @@
+// Tambahkan import ini di paling atas
+import java.io.FileInputStream
+
 plugins {
     id "com.android.application"
     // START: FlutterFire Configuration
@@ -6,6 +9,13 @@ plugins {
     id "kotlin-android"
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id "dev.flutter.flutter-gradle-plugin"
+}
+
+// Blok ini sudah benar, pastikan file key.properties ada di folder android/
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('key.properties')
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
 }
 
 android {
@@ -24,18 +34,31 @@ android {
 
     defaultConfig {
         applicationId = "com.pondasidata.aplikasi_laporan"
-        minSdk = 23
+        minSdk = 23 // Pastikan ini sesuai kebutuhan (Android 6.0+)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        release {
+            // Pastikan key di key.properties sesuai dengan nama di sini
+            keyAlias keystoreProperties['keyAlias']
+            keyPassword keystoreProperties['keyPassword']
+            storeFile keystoreProperties['storeFile'] ? file(keystoreProperties['storeFile']) : null
+            storePassword keystoreProperties['storePassword']
+        }
+    }
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.debug
+            // Menggunakan konfigurasi signing release yang didefinisikan di atas
+            signingConfig signingConfigs.release 
+
+            // Optimasi ukuran APK (Hati-hati: Jika error, ubah ke false sementara)
+            minifyEnabled true 
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
 }

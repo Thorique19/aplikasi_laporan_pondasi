@@ -104,7 +104,7 @@ class _EditUserScreenState extends State<EditUserScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text("Edit Profil ${widget.user.nama}")),
+      appBar: AppBar(title: Text("Edit Profil")),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Form(

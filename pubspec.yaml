@@ -32,12 +32,13 @@ dependencies:
     sdk: flutter
 
   # Firebase Essentials
-  firebase_core: 4.1.1
+  firebase_core: 4.2.1
   firebase_auth: 6.1.0
   cloud_firestore: 6.0.2
   cloud_functions: 6.0.2
   firebase_storage: ^13.0.2
   firebase_app_check: 0.4.1
+  firebase_messaging: 16.0.4
 
   fl_chart: ^0.71.0
 
@@ -48,6 +49,7 @@ dependencies:
   google_fonts: ^6.2.1 # Untuk font kustom
   smooth_page_indicator: ^1.1.0 # Untuk indikator carousel alternatif
   flutter_animate: ^4.5.0 # Untuk animasi sederhana (opsional)
+  flutter_secure_storage: 9.2.4 # Untuk Keamanan qq
   iconsax: ^0.0.8
 
   # State Management (Sangat penting untuk aplikasi profesional)
@@ -55,7 +57,8 @@ dependencies:
   path_provider: ^2.0.11
   share_plus: ^7.2.1
   url_launcher: 6.3.2
-
+  shared_preferences: ^2.2.2
+  cached_network_image: ^3.3.0
   # Tambahan (opsional tapi berguna)
   intl: 0.20.2 # Untuk format tanggal
 

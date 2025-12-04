@@ -1,16 +1,16 @@
 // lib/features/reports/screens/tabs/report_list_tab_screen.dart
+
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:flutter_animate/flutter_animate.dart'; // Opsional untuk animasi
-import 'package:aplikasi_laporan/features/reports/models/report_model.dart';
-import 'package:aplikasi_laporan/features/reports/services/report_service.dart';
-import 'package:aplikasi_laporan/features/reports/screens/report_detail_screen.dart';
-// Import widget Data Siswa yang akan kita pindahkan (atau buat baru)
-import 'package:aplikasi_laporan/features/reports/widgets/siswa_data_tab_widget.dart';
-// Import halaman baru untuk Data Siswa (akan kita buat)
-// import 'manage_student_data_screen.dart'; // Nanti kita buat dan uncomment
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:aplikasi_laporan/core/theme/app_colors.dart';
+import 'package:iconsax/iconsax.dart'; // Pastikan iconsax ada di pubspec.yaml
+
+import '../../models/report_model.dart';
+import '../../services/report_service.dart';
+import '../../screens/report_detail_screen.dart';
+import '../../widgets/siswa_data_tab_widget.dart';
 
 class ReportListTabScreen extends StatefulWidget {
   const ReportListTabScreen({super.key});
@@ -22,13 +22,12 @@ class ReportListTabScreen extends StatefulWidget {
 class _ReportListTabScreenState extends State<ReportListTabScreen> {
   final ReportService _reportService = ReportService();
   String? _lokasiPondasiCache;
-  final TextEditingController _searchController =
-      TextEditingController(); // Controller search bar
+  final TextEditingController _searchController = TextEditingController();
+  bool _isNavigatingToStudentData = false;
 
   @override
   void initState() {
     super.initState();
-    // Ambil lokasi pondasi saat init
     _fetchLokasiPondasi();
   }
 
@@ -38,7 +37,6 @@ class _ReportListTabScreenState extends State<ReportListTabScreen> {
     super.dispose();
   }
 
-  // Fungsi untuk mengambil lokasi pondasi sekali saja
   Future<void> _fetchLokasiPondasi() async {
     try {
       final userProfile = await _reportService.getUserProfile();
@@ -50,13 +48,99 @@ class _ReportListTabScreenState extends State<ReportListTabScreen> {
       }
     } catch (e) {
       print("Error fetching user profile: $e");
-      // Handle error jika perlu
     }
   }
 
+  // --- NAVIGASI DATA SISWA ---
+  Future<void> _navigateToStudentData() async {
+    if (_lokasiPondasiCache == null || _lokasiPondasiCache!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Lokasi pondasi belum dimuat. Tunggu sebentar...')));
+      return;
+    }
+
+    setState(() => _isNavigatingToStudentData = true);
+
+    final now = DateTime.now();
+    final currentMonth = now.month;
+    final currentYear = now.year;
+    final isGanjil = currentMonth >= 7;
+    final semester = isGanjil ? "Ganjil" : "Genap";
+    final tahunAjaran = isGanjil
+        ? "$currentYear/${currentYear + 1}"
+        : "${currentYear - 1}/$currentYear";
+    final currentDocId = '${_lokasiPondasiCache}_${currentMonth}_$currentYear';
+
+    try {
+      try {
+        await _reportService.createReportForMonthYear(
+          lokasiPondasi: _lokasiPondasiCache!,
+          bulan: currentMonth,
+          tahun: currentYear,
+        );
+      } catch (_) {}
+
+      if (mounted) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => Scaffold(
+              backgroundColor: AppColors.background,
+              appBar: AppBar(
+                backgroundColor: Colors.white,
+                elevation: 0,
+                centerTitle: true,
+                leading: IconButton(
+                  icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                      color: AppColors.textDark, size: 20),
+                  onPressed: () => Navigator.pop(context),
+                ),
+                title: Column(
+                  children: [
+                    Text(
+                      "Data Siswa",
+                      style: GoogleFonts.poppins(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: AppColors.textDark),
+                    ),
+                    Text(
+                      "Sem. $semester T.A. $tahunAjaran",
+                      style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          color: AppColors.primaryDark,
+                          fontWeight: FontWeight.w500),
+                    ),
+                  ],
+                ),
+              ),
+              body: SiswaDataTabWidget(
+                documentId: currentDocId,
+                reportService: _reportService,
+                bulan: currentMonth,
+                tahun: currentYear,
+                lokasiPondasi: _lokasiPondasiCache!,
+                initialData: const {},
+              ),
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(backgroundColor: Colors.red, content: Text('Gagal: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isNavigatingToStudentData = false);
+    }
+  }
+
+  // --- DIALOG BUAT LAPORAN ---
   void _showCreateReportDialog(String lokasiPondasi) {
-    int _selectedBulan = DateTime.now().month;
-    int _selectedTahun = DateTime.now().year;
+    int selectedBulan = DateTime.now().month;
+    int selectedTahun = DateTime.now().year;
 
     final List<String> namaBulan = [
       'Januari',
@@ -72,306 +156,92 @@ class _ReportListTabScreenState extends State<ReportListTabScreen> {
       'November',
       'Desember'
     ];
-
     final List<int> tahunList = [
       DateTime.now().year,
       DateTime.now().year - 1,
-      DateTime.now().year - 2
+      DateTime.now().year - 2,
+      DateTime.now().year + 1,
+      DateTime.now().year + 2
     ];
 
     showDialog(
       context: context,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: const Text("Buat Laporan Baru"),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  DropdownButtonFormField<int>(
-                    value: _selectedBulan,
-                    decoration: const InputDecoration(labelText: 'Pilih Bulan'),
-                    items: List.generate(12, (index) {
-                      return DropdownMenuItem(
-                          value: index + 1, child: Text(namaBulan[index]));
-                    }),
-                    onChanged: (value) {
-                      if (value != null) {
-                        setDialogState(() => _selectedBulan = value);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 20),
-                  DropdownButtonFormField<int>(
-                    value: _selectedTahun,
-                    decoration: const InputDecoration(labelText: 'Pilih Tahun'),
-                    items: tahunList.map((tahun) {
-                      return DropdownMenuItem(
-                          value: tahun, child: Text(tahun.toString()));
-                    }).toList(),
-                    onChanged: (value) {
-                      if (value != null) {
-                        setDialogState(() => _selectedTahun = value);
-                      }
-                    },
-                  ),
-                ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.white,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Text("Laporan Baru",
+              style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<int>(
+                value: selectedBulan,
+                decoration: InputDecoration(
+                  labelText: 'Bulan',
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  prefixIcon: const Icon(Iconsax.calendar_1,
+                      color: AppColors.primaryDark),
+                ),
+                items: List.generate(
+                    12,
+                    (i) => DropdownMenuItem(
+                        value: i + 1, child: Text(namaBulan[i]))),
+                onChanged: (v) => setDialogState(() => selectedBulan = v!),
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text("Batal"),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<int>(
+                value: selectedTahun,
+                decoration: InputDecoration(
+                  labelText: 'Tahun',
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  prefixIcon: const Icon(Iconsax.calendar_tick,
+                      color: AppColors.primaryDark),
                 ),
-                ElevatedButton(
-                  onPressed: () async {
-                    try {
-                      final result =
-                          await _reportService.createReportForMonthYear(
-                        lokasiPondasi: lokasiPondasi,
-                        bulan: _selectedBulan,
-                        tahun: _selectedTahun,
-                      );
-                      if (!mounted) return;
-                      Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                            backgroundColor: Colors.green,
-                            content: Text(result)),
-                      );
-                    } catch (e) {
-                      if (!mounted) return;
-                      Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                            backgroundColor: Colors.red,
-                            content: Text(
-                                e.toString().replaceAll("Exception: ", ""))),
-                      );
-                    }
-                  },
-                  child: const Text("Buat"),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Future<void> _showDeleteConfirmationDialog(ReportModel report) async {
-    return showDialog<void>(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('Hapus Laporan?'),
-          content: SingleChildScrollView(
-            child: ListBody(
-              children: <Widget>[
-                Text(
-                    'Anda yakin ingin menghapus laporan untuk ${report.namaBulan} ${report.tahun}?'),
-                const Text('Tindakan ini tidak dapat dibatalkan.',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-              ],
-            ),
+                items: tahunList
+                    .map((t) => DropdownMenuItem(value: t, child: Text("$t")))
+                    .toList(),
+                onChanged: (v) => setDialogState(() => selectedTahun = v!),
+              ),
+            ],
           ),
-          actions: <Widget>[
+          actions: [
             TextButton(
-              child: const Text('Batal'),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: Colors.red),
-              child: const Text('Hapus'),
+                onPressed: () => Navigator.pop(ctx),
+                child: Text("Batal",
+                    style: GoogleFonts.poppins(color: Colors.grey))),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primaryDark,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10))),
               onPressed: () async {
-                await _reportService.deleteReport(report.id);
-                if (mounted) {
-                  Navigator.of(context).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                        backgroundColor: Colors.red,
-                        content: Text("Laporan berhasil dihapus.")),
+                Navigator.pop(ctx);
+                try {
+                  await _reportService.createReportForMonthYear(
+                    lokasiPondasi: lokasiPondasi,
+                    bulan: selectedBulan,
+                    tahun: selectedTahun,
                   );
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                        backgroundColor: Colors.green,
+                        content: Text("Laporan berhasil dibuat!")));
+                  }
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        backgroundColor: Colors.red,
+                        content: Text("Gagal: $e")));
+                  }
                 }
               },
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  // --- FUNGSI BARU: Logika untuk tombol "Data Siswa" ---
-  Future<void> _navigateToStudentData() async {
-    if (_lokasiPondasiCache == null || _lokasiPondasiCache!.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Lokasi pondasi tidak ditemukan.')));
-      return;
-    }
-
-    // Tentukan bulan dan tahun saat ini
-    final now = DateTime.now();
-    final currentMonth = now.month;
-    final currentYear = now.year;
-
-    // Buat ID dokumen untuk laporan bulan ini
-    final currentDocId = '${_lokasiPondasiCache}_${currentMonth}_$currentYear';
-
-    // Coba buat laporan bulan ini (fungsi createReport akan handle jika sudah ada)
-    // Kita butuh dokumennya ada agar bisa menyimpan data siswa
-    try {
-      print("Mencoba memastikan laporan bulan ini ($currentDocId) ada...");
-      await _reportService.createReportForMonthYear(
-        lokasiPondasi: _lokasiPondasiCache!,
-        bulan: currentMonth,
-        tahun: currentYear,
-      );
-      print("Laporan bulan ini ($currentDocId) sudah siap.");
-      // Navigasi ke halaman khusus Data Siswa (akan kita buat)
-      if (mounted) {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            // Ganti dengan halaman baru nanti
-            builder: (context) => Scaffold(
-              // Placeholder sementara
-              appBar: AppBar(
-                  title: Text("Input Data Siswa - $currentMonth/$currentYear")),
-              body: SiswaDataTabWidget(
-                // Gunakan widget lama di sini
-                documentId: currentDocId,
-                reportService: _reportService,
-                bulan: currentMonth,
-                tahun: currentYear,
-                lokasiPondasi: _lokasiPondasiCache!,
-                // initialData bisa diambil dari snapshot atau kosong jika baru dibuat
-                // Untuk simple, kita biarkan kosong, SiswaDataTabWidget akan handle get data bulan lalu
-                initialData: const {},
-              ),
-            ),
-            // builder: (context) => ManageStudentDataScreen(documentId: currentDocId),
-          ),
-        );
-      }
-    } catch (e) {
-      // Tangani jika error saat create (meskipun createReport sudah handle duplikat)
-      print("Error saat memastikan/membuat laporan bulan ini: $e");
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              backgroundColor: Colors.red,
-              content: Text(
-                  'Gagal menyiapkan data siswa: ${e.toString().replaceAll("Exception: ", "")}')),
-        );
-      }
-    }
-  }
-  // --- Akhir Fungsi Data Siswa ---
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      // AppBar Baru
-      appBar: AppBar(
-        bottom: PreferredSize(
-          // Area untuk Search Bar
-          preferredSize: const Size.fromHeight(8),
-          child: Container(
-            color: Colors.blue.shade800, // Background Search Bar
-            padding:
-                const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-            child: TextField(
-              controller: _searchController,
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                hintText: 'Search here...',
-                hintStyle: TextStyle(color: Colors.black),
-                prefixIcon: Icon(Icons.search, color: Colors.black),
-                suffixIcon: IconButton(
-                  // Tombol Filter (opsional)
-                  icon: Icon(Icons.filter_list, color: Colors.black),
-                  onPressed: () {/* TODO: Aksi filter */},
-                ),
-                filled: true,
-                fillColor: Colors.lightBlue.shade400, // Warna input
-                contentPadding:
-                    const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(30.0),
-                  borderSide: BorderSide.none, // Hilangkan border
-                ),
-              ),
-              onChanged: (value) {
-                // TODO: Implementasi logika search (filter daftar Riwayat)
-                setState(() {}); // Refresh list saat search
-              },
-            ),
-          ),
-        ),
-      ),
-
-      body: ListView(
-        // Ganti body utama jadi ListView
-        padding: const EdgeInsets.all(16.0), // Padding utama konten
-        children: [
-          // --- Section Input Laporan ---
-          _buildInputSection(),
-          const SizedBox(height: 24),
-
-          // --- Section Riwayat Laporan ---
-          _buildHistorySection(),
-        ],
-      ),
-      // Hapus Floating Action Button lama
-      // floatingActionButton: FloatingActionButton.extended(...)
-    );
-  }
-
-  // --- Helper Widget untuk Section Input ---
-  Widget _buildInputSection() {
-    return Card(
-      elevation: 2,
-      color: Colors.lightBlue.shade200, // Warna background kuning
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "Input Laporan",
-              style: GoogleFonts.poppins(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.black87),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround, // Beri jarak
-              children: [
-                // Tombol Buat Laporan
-                _buildInputActionItem(
-                    icon: Icons.note_add_outlined,
-                    label: "Buat Laporan",
-                    onTap: () {
-                      if (_lokasiPondasiCache != null &&
-                          _lokasiPondasiCache!.isNotEmpty) {
-                        _showCreateReportDialog(_lokasiPondasiCache!);
-                      } else {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                                content: Text(
-                                    'Memuat lokasi pondasi... coba lagi.')));
-                      }
-                    }),
-                // Tombol Data Siswa
-                _buildInputActionItem(
-                    icon: Icons.groups_outlined,
-                    label: "Data Siswa",
-                    onTap: _navigateToStudentData // Panggil fungsi baru
-                    ),
-              ],
+              child: const Text("Buat"),
             )
           ],
         ),
@@ -379,199 +249,332 @@ class _ReportListTabScreenState extends State<ReportListTabScreen> {
     );
   }
 
-  // --- Helper untuk Tombol Aksi di Section Input ---
-  Widget _buildInputActionItem(
-      {required IconData icon,
-      required String label,
-      required VoidCallback onTap}) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Padding(
-        padding: const EdgeInsets.all(8.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                  color: Colors.blue.shade800, // Warna ikon background
-                  borderRadius: BorderRadius.circular(10)),
-              child: Icon(icon, color: Colors.white, size: 30),
-            ),
-            const SizedBox(height: 8),
-            Text(label,
-                style:
-                    GoogleFonts.poppins(fontSize: 13, color: Colors.black87)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // --- Helper Widget untuk Section Riwayat ---
-  Widget _buildHistorySection() {
-    // Pastikan lokasi pondasi sudah ada sebelum menampilkan stream
-    if (_lokasiPondasiCache == null) {
-      // Tampilkan loading atau pesan jika lokasi belum siap
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 40.0),
-        child: Center(child: Text("Memuat data...")),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Header Riwayat
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              "Riwayat Laporan",
-              style: GoogleFonts.poppins(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.black87),
-            ),
-            TextButton(
-              onPressed: () {/* TODO: Aksi lihat semua riwayat */},
-              style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  visualDensity: VisualDensity.compact),
-              child: Row(
-                children: [
-                  Text("More",
-                      style: GoogleFonts.poppins(
-                          color: Colors.grey[700], fontSize: 13)),
-                  Icon(Icons.arrow_drop_down,
-                      color: Colors.grey[700], size: 20),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-
-        // StreamBuilder Daftar Laporan
-        StreamBuilder<List<ReportModel>>(
-          stream: _reportService.getMonthlyReports(_lokasiPondasiCache!),
-          builder: (context, reportSnapshot) {
-            if (reportSnapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (reportSnapshot.hasError) {
-              return Center(child: Text("Error: ${reportSnapshot.error}"));
-            }
-            if (!reportSnapshot.hasData || reportSnapshot.data!.isEmpty) {
-              return Container(
-                  // Beri sedikit style jika kosong
-                  padding: const EdgeInsets.symmetric(vertical: 30),
-                  alignment: Alignment.center,
-                  child: Text("Belum ada riwayat laporan.",
-                      style: GoogleFonts.poppins(color: Colors.grey[600])));
-            }
-
-            final reports = reportSnapshot.data!;
-
-            // Filter berdasarkan search controller (jika perlu)
-            final filteredReports = reports.where((report) {
-              final query = _searchController.text.toLowerCase();
-              if (query.isEmpty) return true;
-              final reportTitle =
-                  "Laporan ${report.namaBulan} ${report.tahun}".toLowerCase();
-              return reportTitle.contains(query);
-            }).toList();
-
-            if (filteredReports.isEmpty && _searchController.text.isNotEmpty) {
-              return Container(
-                  padding: const EdgeInsets.symmetric(vertical: 30),
-                  alignment: Alignment.center,
-                  child: Text("Laporan tidak ditemukan.",
-                      style: GoogleFonts.poppins(color: Colors.grey[600])));
-            }
-
-            // Gunakan Column + Animasi (opsional)
-            return Column(
-              children: AnimateList(
-                interval: 80.ms,
-                effects: [FadeEffect(duration: 300.ms)],
-                children: filteredReports
-                    .map((report) => _buildHistoryCard(report))
-                    .toList(),
-              ),
-            );
-          },
-        ),
-      ],
-    );
-  }
-
-  // --- Helper Widget untuk Kartu Riwayat (Desain Baru) ---
-  Widget _buildHistoryCard(ReportModel report) {
-    return Card(
-      elevation: 0.5, // Shadow sangat halus
-      margin: const EdgeInsets.only(bottom: 12.0),
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-          side: BorderSide(
-              color: Colors.grey.shade300, width: 0.5) // Border tipis
-          ),
-      color: Colors
-          .lightBlue.shade200, // Background kuning pucat senada input section
-      child: InkWell(
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-                builder: (context) =>
-                    ReportDetailScreen(documentId: report.id)),
-          );
-        },
-        borderRadius: BorderRadius.circular(10),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment
-                .spaceBetween, // Agar ikon hapus di ujung kanan
-            children: [
-              // Info Laporan
-              Expanded(
-                // Bungkus dengan Expanded agar teks tidak overflow
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: CustomScrollView(
+          physics: const BouncingScrollPhysics(),
+          slivers: [
+            // --- 1. HEADER (Title) ---
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      "Laporan Bulan ${report.namaBulan} ${report.tahun}",
+                      "Manajemen",
                       style: GoogleFonts.poppins(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 15,
-                          color: Colors.black87),
-                      overflow:
-                          TextOverflow.ellipsis, // Atasi jika judul panjang
+                        fontSize: 24,
+                        color: AppColors.textDark,
+                        height: 1.0,
+                      ),
                     ),
-                    const SizedBox(height: 4),
                     Text(
-                      "Terakhir di Update: ${DateFormat('dd MMM yyyy').format(report.lastUpdated.toDate())}", // Format tanggal lebih singkat
+                      "Laporan Kegiatan",
                       style: GoogleFonts.poppins(
-                          fontSize: 11.5, color: Colors.grey[700]),
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.primaryDark,
+                        height: 1.0,
+                      ),
                     ),
                   ],
                 ),
               ),
-              // Tombol Hapus (Ikon saja)
-              IconButton(
-                icon: Icon(Icons.delete_sweep_outlined,
-                    color: Colors.red.shade400),
-                tooltip: "Hapus Laporan",
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                onPressed: () => _showDeleteConfirmationDialog(report),
+            ),
+
+            // --- 2. SEARCH BAR ---
+            SliverToBoxAdapter(
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.03),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      )
+                    ],
+                  ),
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (val) => setState(() {}),
+                    decoration: InputDecoration(
+                      hintText: 'Cari laporan bulanan...',
+                      hintStyle: GoogleFonts.poppins(
+                          color: Colors.grey.shade400, fontSize: 13),
+                      prefixIcon: const Icon(Iconsax.search_normal,
+                          color: AppColors.primaryLight),
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 16),
+                    ),
+                  ),
+                ),
               ),
-            ],
-          ),
+            ),
+
+            // --- 3. ACTION BUTTONS GRID ---
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _buildActionCard(
+                        title: "Buat Baru",
+                        subtitle: "Laporan Bulanan",
+                        icon: Iconsax.add_circle,
+                        color: AppColors.primaryDark,
+                        onTap: () {
+                          if (_lokasiPondasiCache != null) {
+                            _showCreateReportDialog(_lokasiPondasiCache!);
+                          }
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: _buildActionCard(
+                        title: "Data Siswa",
+                        subtitle: "Update Semester",
+                        icon: Iconsax.profile_2user,
+                        color: AppColors.accent,
+                        isLoading: _isNavigatingToStudentData,
+                        onTap: _navigateToStudentData,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // --- 4. RIWAYAT TITLE ---
+            SliverToBoxAdapter(
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                child: Text(
+                  "Riwayat Laporan",
+                  style: GoogleFonts.poppins(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textDark),
+                ),
+              ),
+            ),
+
+            // --- 5. REPORT LIST ---
+            _lokasiPondasiCache == null
+                ? const SliverFillRemaining(
+                    child: Center(child: CircularProgressIndicator()))
+                : StreamBuilder<List<ReportModel>>(
+                    stream:
+                        _reportService.getMonthlyReports(_lokasiPondasiCache!),
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const SliverToBoxAdapter(
+                            child: Padding(
+                                padding: EdgeInsets.all(40),
+                                child: Center(
+                                    child: CircularProgressIndicator())));
+                      }
+                      if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                        return SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Iconsax.document,
+                                    size: 60, color: Colors.grey.shade300),
+                                const SizedBox(height: 12),
+                                Text("Belum ada laporan",
+                                    style: GoogleFonts.poppins(
+                                        color: Colors.grey)),
+                              ],
+                            ),
+                          ),
+                        );
+                      }
+
+                      final reports = snapshot.data!;
+                      final filtered = reports.where((r) {
+                        final q = _searchController.text.toLowerCase();
+                        return "laporan ${r.namaBulan} ${r.tahun}"
+                            .toLowerCase()
+                            .contains(q);
+                      }).toList();
+
+                      if (filtered.isEmpty) {
+                        return const SliverToBoxAdapter(
+                            child: Padding(
+                          padding: EdgeInsets.all(40),
+                          child: Center(child: Text("Tidak ditemukan")),
+                        ));
+                      }
+
+                      return SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          (context, index) {
+                            return _buildReportItem(filtered[index]);
+                          },
+                          childCount: filtered.length,
+                        ),
+                      );
+                    },
+                  ),
+
+            const SliverToBoxAdapter(child: SizedBox(height: 100)),
+          ],
         ),
       ),
     );
   }
-} // Akhir State
+
+  // --- WIDGET HELPER: ACTION CARD ---
+  Widget _buildActionCard({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+    bool isLoading = false,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: isLoading ? null : onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.grey.shade200),
+            boxShadow: [
+              BoxShadow(
+                color: color.withOpacity(0.1),
+                blurRadius: 15,
+                offset: const Offset(0, 8),
+              )
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: isLoading
+                    ? SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: color))
+                    : Icon(icon, color: color, size: 24),
+              ),
+              const SizedBox(height: 16),
+              Text(title,
+                  style: GoogleFonts.poppins(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: AppColors.textDark)),
+              Text(subtitle,
+                  style: GoogleFonts.poppins(
+                      fontSize: 11, color: Colors.grey.shade500)),
+            ],
+          ),
+        ),
+      ),
+    ).animate().fadeIn().scale();
+  }
+
+  // --- WIDGET HELPER: REPORT ITEM ---
+  Widget _buildReportItem(ReportModel report) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+      decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withOpacity(0.02),
+                blurRadius: 8,
+                offset: const Offset(0, 2))
+          ]),
+      child: ListTile(
+        contentPadding: const EdgeInsets.all(12),
+        leading: Container(
+          width: 50,
+          height: 50,
+          decoration: BoxDecoration(
+            color: AppColors.primaryLight.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                DateFormat('MMM')
+                    .format(DateTime(2024, report.bulan))
+                    .toUpperCase(),
+                style: GoogleFonts.poppins(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                    color: AppColors.primaryDark),
+              ),
+              Text(
+                "${report.tahun}",
+                style: GoogleFonts.poppins(
+                    fontSize: 10, color: AppColors.primaryDark),
+              ),
+            ],
+          ),
+        ),
+        title: Text(
+          "Laporan ${report.namaBulan}",
+          style: GoogleFonts.poppins(
+              fontWeight: FontWeight.bold,
+              fontSize: 15,
+              color: AppColors.textDark),
+        ),
+        subtitle: Row(
+          children: [
+            const Icon(Icons.access_time, size: 12, color: Colors.grey),
+            const SizedBox(width: 4),
+            Text(
+              "Update: ${DateFormat('dd MMM').format(report.lastUpdated.toDate())}",
+              style: GoogleFonts.poppins(fontSize: 11, color: Colors.grey),
+            ),
+          ],
+        ),
+        trailing: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: Colors.grey.shade50,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: const Icon(Icons.arrow_forward_ios_rounded,
+              size: 14, color: Colors.grey),
+        ),
+        onTap: () {
+          Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (_) => ReportDetailScreen(documentId: report.id)));
+        },
+      ),
+    ).animate().fadeIn().slideX(begin: 0.1, curve: Curves.easeOut);
+  }
+}

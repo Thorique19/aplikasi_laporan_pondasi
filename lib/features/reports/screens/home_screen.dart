@@ -38,8 +38,9 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
 
     final List<int> tahunList = [
-      DateTime.now().year - 1,
       DateTime.now().year,
+      DateTime.now().year - 1,
+      DateTime.now().year - 2,
       DateTime.now().year + 1,
       DateTime.now().year + 2
     ];

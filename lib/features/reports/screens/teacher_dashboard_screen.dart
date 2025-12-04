@@ -1,14 +1,17 @@
 // lib/features/reports/screens/teacher_dashboard_screen.dart
+
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart'; // <-- Pastikan import ini ada
-// import 'package:iconsax/iconsax.dart'; // <-- Import jika pakai Iconsax
-import '../../auth/services/auth_service.dart'; // Diperlukan untuk Provider
+import 'package:google_fonts/google_fonts.dart';
+
+// Import Tema Global
+import 'package:aplikasi_laporan/core/theme/app_colors.dart';
+// Import Tab Screens
 import 'tabs/home_tab_screen.dart';
 import 'tabs/report_list_tab_screen.dart';
 import 'tabs/profile_screen.dart';
 
 class TeacherDashboardScreen extends StatefulWidget {
-  const TeacherDashboardScreen({super.key}); // Gunakan super.key
+  const TeacherDashboardScreen({super.key});
 
   @override
   State<TeacherDashboardScreen> createState() => _TeacherDashboardScreenState();
@@ -34,35 +37,30 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Bungkus Scaffold dengan SafeArea
     return SafeArea(
-      // <-- Widget SafeArea ditambahkan di sini
       child: Scaffold(
-        // Tidak ada AppBar di sini
+        // Ubah background scaffold agar sesuai tema global
+        backgroundColor: AppColors.background,
 
         // Body menampilkan widget sesuai index yang dipilih
-        body: Center(
-          child: _widgetOptions.elementAt(_selectedIndex),
+        // Gunakan IndexedStack agar state halaman tidak hilang saat pindah tab
+        body: IndexedStack(
+          index: _selectedIndex,
+          children: _widgetOptions,
         ),
 
         // Custom Bottom Navigation Bar
         bottomNavigationBar: _buildCustomBottomNavBar(),
       ),
-    ); // <-- Akhir dari SafeArea
+    );
   }
 
   // --- Widget untuk Custom Bottom Navigation Bar ---
   Widget _buildCustomBottomNavBar() {
-    // Warna tema
-    final Color primaryColor = Colors.blue.shade700;
-    final Color inactiveColor = Colors.grey.shade500;
-    final Color activeColor = primaryColor;
-    final Color backgroundColor = Colors.white;
-
     return Container(
-      height: 75, // Tinggi NavBar (bisa disesuaikan jika perlu)
+      height: 75,
       decoration: BoxDecoration(
-        color: backgroundColor,
+        color: Colors.white,
         borderRadius: const BorderRadius.only(
           topLeft: Radius.circular(25),
           topRight: Radius.circular(25),
@@ -77,40 +75,32 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         ],
       ),
       child: ClipRRect(
-        // Potong sesuai lengkungan
         borderRadius: const BorderRadius.only(
           topLeft: Radius.circular(25),
           topRight: Radius.circular(25),
         ),
         child: Row(
-          // Gunakan Row untuk item NavBar
-          mainAxisAlignment: MainAxisAlignment.spaceAround, // Sebar item merata
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
             _buildNavItem(
-              icon: Icons.list_alt_rounded, // Ganti dengan ikon pilihanmu
+              icon: Icons.list_alt_rounded,
               label: 'Laporan',
               index: 0,
               isActive: _selectedIndex == 0,
-              activeColor: activeColor,
-              inactiveColor: inactiveColor,
               onTap: _onItemTapped,
             ),
             _buildNavItem(
-              icon: Icons.home_rounded, // Ganti dengan ikon pilihanmu
+              icon: Icons.home_rounded,
               label: 'Home',
               index: 1,
               isActive: _selectedIndex == 1,
-              activeColor: activeColor,
-              inactiveColor: inactiveColor,
               onTap: _onItemTapped,
             ),
             _buildNavItem(
-              icon: Icons.person_rounded, // Ganti dengan ikon pilihanmu
+              icon: Icons.person_rounded,
               label: 'Akun',
               index: 2,
               isActive: _selectedIndex == 2,
-              activeColor: activeColor,
-              inactiveColor: inactiveColor,
               onTap: _onItemTapped,
             ),
           ],
@@ -125,43 +115,39 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     required String label,
     required int index,
     required bool isActive,
-    required Color activeColor,
-    required Color inactiveColor,
     required ValueChanged<int> onTap,
   }) {
     return Expanded(
-      // Agar setiap item lebarnya sama
       child: InkWell(
         onTap: () => onTap(index),
         child: Column(
-          mainAxisAlignment:
-              MainAxisAlignment.center, // Pusatkan ikon dan label
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             AnimatedContainer(
-              // Animasi warna dan ukuran ikon
               duration: const Duration(milliseconds: 200),
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
+                // Gunakan AppColors.primary (Hijau) dengan opacity
                 color: isActive
-                    ? activeColor.withOpacity(0.1)
+                    ? AppColors.primary.withOpacity(0.1)
                     : Colors.transparent,
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 icon,
-                color: isActive ? activeColor : inactiveColor,
-                size: isActive ? 28 : 26, // Ikon sedikit membesar saat aktif
+                // Ikon aktif = Hijau (Primary), Tidak aktif = Abu-abu (textGrey)
+                color: isActive ? AppColors.primary : AppColors.textGrey,
+                size: isActive ? 28 : 26,
               ),
             ),
-            const SizedBox(height: 2), // Jarak ikon ke label
+            const SizedBox(height: 2),
             Text(
               label,
               style: GoogleFonts.poppins(
                 fontSize: 11,
-                fontWeight: isActive
-                    ? FontWeight.w600
-                    : FontWeight.normal, // Teks bold saat aktif
-                color: isActive ? activeColor : inactiveColor,
+                fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
+                // Teks aktif = Hijau, Tidak aktif = Abu-abu
+                color: isActive ? AppColors.primary : AppColors.textGrey,
               ),
             ),
           ],
@@ -169,4 +155,4 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       ),
     );
   }
-} // Akhir State
+}

@@ -1,20 +1,25 @@
 // lib/features/admin_panel/screens/admin_dashboard_screen.dart
-import 'package:aplikasi_laporan/features/admin_panel/screens/admin_home_screen.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
-import '../../../core/models/request_model.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:iconsax/iconsax.dart'; // Pastikan package iconsax ada
+
+// Import Tema Global
+import 'package:aplikasi_laporan/core/theme/app_colors.dart';
 import '../../auth/services/auth_service.dart';
-import '../services/admin_service.dart';
-// import 'create_profile_screen.dart'; // <-- TIDAK DIPERLUKAN LAGI UNTUK ALUR INI
+
+// Import Screens
+import 'admin_home_screen.dart';
 import 'user_list_screen.dart';
 import 'report_review_screen.dart';
 import 'master_data_screen.dart';
 import 'admin_stats_screen.dart';
 import 'recap_screen.dart';
+import 'registration_request_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
-  const AdminDashboardScreen({Key? key}) : super(key: key);
+  const AdminDashboardScreen({super.key});
 
   @override
   State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
@@ -23,218 +28,232 @@ class AdminDashboardScreen extends StatefulWidget {
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   int _selectedIndex = 0;
 
-  // Daftar halaman tidak berubah
+  // Daftar halaman sesuai urutan menu
   static const List<Widget> _widgetOptions = <Widget>[
-    AdminHomeScreen(),
-    RegistrationRequestScreen(),
-    UserListScreen(),
-    ReportReviewScreen(),
-    MasterDataScreen(),
-    AdminStatsScreen(),
-    RecapScreen(),
+    AdminHomeScreen(), // 0
+    RegistrationRequestScreen(), // 1
+    UserListScreen(), // 2
+    ReportReviewScreen(), // 3
+    MasterDataScreen(), // 4
+    AdminStatsScreen(), // 5
+    RecapScreen(), // 6
   ];
 
-  // Judul tidak berubah
+  // Judul halaman
   static const List<String> _titles = <String>[
-    "Admin: Dashboard",
-    "Admin: Pendaftaran",
-    "Admin: Manajemen Guru",
-    "Admin: Peninjauan Laporan",
-    "Admin: Master Data",
-    "Admin: Statistik",
-    "Admin: Rekap Tahunan",
+    "Dashboard",
+    "Verifikasi",
+    "Manajemen",
+    "Tinjauan Laporan",
+    "Master Data",
+    "Statistik Data",
+    "Rekap Tahunan",
+  ];
+
+  // Menu Items Configuration
+  final List<Map<String, dynamic>> _menuItems = [
+    {'icon': Iconsax.element_4, 'label': 'Dashboard'},
+    {'icon': Iconsax.user_tick, 'label': 'Pendaftaran'},
+    {'icon': Iconsax.people, 'label': 'Data Guru'},
+    {'icon': Iconsax.document_text, 'label': 'Laporan'},
+    {'icon': Iconsax.hierarchy, 'label': 'Master Data'},
+    {'icon': Iconsax.chart_2, 'label': 'Statistik'},
+    {'icon': Iconsax.archive_book, 'label': 'Rekapitulasi'},
   ];
 
   void _onItemTapped(int index) {
-    setState(() {
-      _selectedIndex = index;
-    });
+    setState(() => _selectedIndex = index);
+    Navigator.pop(context); // Tutup drawer setelah klik
   }
 
   @override
   Widget build(BuildContext context) {
-    // Bagian build ini tidak perlu diubah
     final authService = Provider.of<AuthService>(context, listen: false);
 
     return Scaffold(
+      backgroundColor: AppColors.background,
+
+      // --- APP BAR ---
       appBar: AppBar(
-        title: Text(_titles[_selectedIndex]),
+        title: Text(
+          _titles[_selectedIndex],
+          style: GoogleFonts.poppins(
+            fontWeight: FontWeight.bold,
+            color: AppColors.textDark,
+            fontSize: 18,
+          ),
+        ),
+        backgroundColor: AppColors.cardSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: true,
+        iconTheme: const IconThemeData(color: AppColors.textDark),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: () async => await authService.signOut(),
-            tooltip: "Logout",
+          // Indikator Admin
+          Container(
+            margin: const EdgeInsets.only(right: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+                color: AppColors.primary.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.primary.withOpacity(0.2))),
+            child: Row(
+              children: [
+                const Icon(Iconsax.security_user,
+                    size: 16, color: AppColors.primary),
+                const SizedBox(width: 6),
+                Text("ADMIN",
+                    style: GoogleFonts.poppins(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.primary)),
+              ],
+            ),
           )
         ],
       ),
-      body: Center(
-        child: _widgetOptions.elementAt(_selectedIndex),
-      ),
-      bottomNavigationBar: BottomNavigationBar(
-        type: BottomNavigationBarType.fixed, // Agar semua label terlihat
-        items: const <BottomNavigationBarItem>[
-          BottomNavigationBarItem(
-            icon: Icon(Icons.dashboard),
-            label: 'Dashboard',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.how_to_reg),
-            label: 'Pendaftaran',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.people),
-            label: 'Guru',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.assessment),
-            label: 'Laporan',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.storage),
-            label: 'Master Data',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.bar_chart),
-            label: 'Statistik',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.calculate),
-            label: 'Rekap',
-          ),
-        ],
-        currentIndex: _selectedIndex,
-        onTap: _onItemTapped,
-      ),
-    );
-  }
-}
 
-// --- Widget untuk Halaman Pendaftaran (DI SINI KITA REVISI TOTAL) ---
-class RegistrationRequestScreen extends StatefulWidget {
-  const RegistrationRequestScreen({Key? key}) : super(key: key);
-  @override
-  State<RegistrationRequestScreen> createState() =>
-      _RegistrationRequestScreenState();
-}
-
-class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
-  final AdminService _adminService = AdminService();
-
-  // Kita buat variabel loading untuk satu item, agar tidak semua loading
-  String _loadingRequestId = ''; // <-- TAMBAHAN
-
-  // --- FUNGSI LAMA (SISTEM MANUAL) SUDAH TIDAK DIPAKAI ---
-  // void _navigateToCreateProfile(RequestModel request) {
-  //   Navigator.push(
-  //       context,
-  //       MaterialPageRoute(
-  //           builder: (context) => CreateProfileScreen(request: request)));
-  // }
-
-  // --- FUNGSI BARU (SISTEM OTOMATIS) ---
-  Future<void> _processRequest(RequestModel request) async {
-    setState(() {
-      _loadingRequestId = request.id; // Set item ini sebagai loading
-    });
-
-    final result = await _adminService.approveRegistration(request);
-
-    if (!mounted) return;
-
-    // Tampilkan hasil di SnackBar
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(result),
-        backgroundColor:
-            result.contains('berhasil') ? Colors.green : Colors.red,
-        duration: const Duration(seconds: 4),
-      ),
-    );
-
-    setState(() {
-      _loadingRequestId = ''; // Hentikan loading
-    });
-  }
-  // --- AKHIR FUNGSI BARU ---
-
-  @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<List<RequestModel>>(
-      stream: _adminService.getRegistrationRequests(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return Center(child: Text("Error: ${snapshot.error}"));
-        }
-        if (!snapshot.hasData || snapshot.data!.isEmpty) {
-          return Center(
-            child: Text("Tidak ada pendaftaran baru.",
-                style: Theme.of(context).textTheme.headlineMedium),
-          );
-        }
-        final requests = snapshot.data!;
-        return ListView.builder(
-          itemCount: requests.length,
-          itemBuilder: (context, index) {
-            final request = requests[index];
-            return Card(
-              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: ListTile(
-                contentPadding: const EdgeInsets.all(16),
-                title: Text(request.nama,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 18)),
-
-                // --- BAGIAN SUBTITLE TIDAK ADA PERUBAHAN ---
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 8),
-                    Text("Email: ${request.email}"),
-                    const SizedBox(height: 4),
-                    Text(
-                        "Lokasi: ${request.lokasiPondasi}, ${request.provinsi}"),
-                    const SizedBox(height: 4),
-                    Text("Koordinator: ${request.koordinator}"),
-                    const SizedBox(height: 4),
-                    Text("Tahun Dimulai: ${request.tahunDimulai}"),
-                    const SizedBox(height: 12),
-                    Text(
-                      "Diajukan pada: ${DateFormat('dd MMM yyyy, HH:mm').format(request.timestamp.toDate())}",
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontStyle: FontStyle.italic,
-                          color: Colors.grey[600]),
-                    ),
-                    const SizedBox(height: 4),
-                    // --- KITA BISA UBAH TEKS DI BAWAH INI ---
-                    const Text("Tekan 'Proses' untuk persetujuan otomatis.",
-                        style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.deepPurple,
-                            fontWeight: FontWeight.bold)),
-                  ],
+      // --- DRAWER (MENU SAMPING) ---
+      drawer: Drawer(
+        backgroundColor: AppColors.cardSurface,
+        surfaceTintColor: Colors.white,
+        child: Column(
+          children: [
+            // 1. Header Drawer (Branding Pondasi)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(24, 60, 24, 24),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [AppColors.primaryDark, AppColors.primary],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-                // --- AKHIR BAGIAN SUBTITLE ---
-
-                // --- BAGIAN TRAILING (TOMBOL) KITA UBAH TOTAL ---
-                trailing: _loadingRequestId == request.id
-                    ? const Padding(
-                        padding: EdgeInsets.all(12.0), // Beri padding agar rapi
-                        child: CircularProgressIndicator(),
-                      )
-                    : ElevatedButton(
-                        onPressed: () => _processRequest(request),
-                        child: const Text("Proses"),
-                      ),
-                // --- AKHIR BAGIAN TRAILING ---
               ),
-            );
-          },
-        );
-      },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const CircleAvatar(
+                      radius: 28,
+                      backgroundColor: AppColors.background,
+                      child: Icon(Iconsax.setting_2, color: AppColors.primary),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    "Administrator",
+                    style: GoogleFonts.poppins(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    "Panel Kontrol Pondasi",
+                    style: GoogleFonts.poppins(
+                      color: Colors.white.withOpacity(0.8),
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // 2. List Menu
+            Expanded(
+              child: ListView.separated(
+                padding:
+                    const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+                itemCount: _menuItems.length,
+                separatorBuilder: (ctx, i) => const SizedBox(height: 4),
+                itemBuilder: (context, index) {
+                  final bool isSelected = _selectedIndex == index;
+                  return Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => _onItemTapped(index),
+                      borderRadius: BorderRadius.circular(12),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? AppColors.primary.withOpacity(0.1)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(12),
+                          border: isSelected
+                              ? Border.all(
+                                  color: AppColors.primary.withOpacity(0.2))
+                              : Border.all(color: Colors.transparent),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              _menuItems[index]['icon'],
+                              color: isSelected
+                                  ? AppColors.primary
+                                  : AppColors.textGrey,
+                              size: 22,
+                            ),
+                            const SizedBox(width: 16),
+                            Text(
+                              _menuItems[index]['label'],
+                              style: GoogleFonts.poppins(
+                                color: isSelected
+                                    ? AppColors.primary
+                                    : AppColors.textDark,
+                                fontWeight: isSelected
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+
+            const Divider(height: 1),
+
+            // 3. Tombol Logout
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: ListTile(
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
+                tileColor: AppColors.error.withOpacity(0.05),
+                leading: const Icon(Iconsax.logout, color: AppColors.error),
+                title: Text(
+                  "Keluar",
+                  style: GoogleFonts.poppins(
+                    color: AppColors.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                onTap: () async {
+                  Navigator.pop(context); // Tutup drawer
+                  await authService.signOut();
+                },
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+        ),
+      ),
+
+      // --- BODY (CONTENT) ---
+      body: _widgetOptions.elementAt(_selectedIndex),
     );
   }
 }
