@@ -17,8 +17,7 @@ A cross-platform mobile application developed during an internship for the **API
 - **State Management:** [e.g., Provider / GetX / Bloc]
 
 ## 📸 Screenshots
+
 | Login Screen | Dashboard | Report Form |
 | :---: | :---: | :---: |
-| <img width="720" height="1440" alt="Pondasi_ReportForm" src="https://github.com/user-attachments/assets/67596462-bb36-441a-a467-5f939cc88025" />
- | <img width="720" height="1422" alt="Pondasi_UserDasboard" src="https://github.com/user-attachments/assets/84cc2539-9d34-413b-84cb-3f2e666e7aa4" />
- | <img width="720" height="1440" alt="Pondasi_ReportForm" src="https://github.com/user-attachments/assets/696d558c-12d1-41ce-87e2-1f4a9d313063" /> |
+| <img src="https://github.com/user-attachments/assets/67596462-bb36-441a-a467-5f939cc88025" width="220" /> | <img src="https://github.com/user-attachments/assets/84cc2539-9d34-413b-84cb-3f2e666e7aa4" width="220" /> | <img src="https://github.com/user-attachments/assets/696d558c-12d1-41ce-87e2-1f4a9d313063" width="220" /> |
